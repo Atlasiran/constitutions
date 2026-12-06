@@ -18,8 +18,18 @@ an["edges"]=[e for e in an["edges"] if e["a"] in uids and e["b"] in uids]
 ed=json.load(open(D+"/editions.json",encoding="utf-8")) if os.path.exists(D+"/editions.json") else {}
 ed={k:s for k,s in ed.items() if all(u in uids for u in s["docs"])}
 full={u for s in ed.values() for u in s["docs"]}
-slim=[{"doc":a["doc"],"n":a["n"],"unit":a["unit"],"page":a["page"],**({"label":a["label"]} if "label" in a else {}),
+# Anchors for comments (plan 9.0): (doc, n) repeats inside some documents, so each article gets an id from its
+# position, "<uid>:<ordinal>", and the sha of its full text, the same hash the topic tags record. A comment keeps
+# both; when a rebuild changes the text behind an id, the sha no longer matches and the site says so.
+import hashlib
+from collections import Counter
+seen=Counter()
+def anchor(a):
+    seen[a["doc"]]+=1
+    return {"id":f'{a["doc"]}:{seen[a["doc"]]}',"sha":hashlib.sha256(a["text"].encode()).hexdigest()[:16]}
+slim=[{"doc":a["doc"],"n":a["n"],**anchor(a),"unit":a["unit"],"page":a["page"],**({"label":a["label"]} if "label" in a else {}),
        "topics":a["topics"],"text":a["text"] if a["doc"] in full else a["text"][:2600]} for a in ar if a["doc"] in uids]
+assert len({a["id"] for a in slim})==len(slim), "article ids must be unique"
 # Benchmark audits (plan 5.4): published when a person approved them, or when review.publish is set, which
 # shows them marked as not yet reviewed. --preview adds all the others, for a local look; build_module.py
 # refuses to package a preview.
