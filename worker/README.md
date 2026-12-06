@@ -4,7 +4,7 @@ Built on Maz's design «هم‌نویس» (Hamnevis): every article is its own c
 
 | Worker | Holds | State |
 |---|---|---|
-| `core/` | the record on D1: targets, contributions, votes, moderation log; `AUTHOR_SECRET` | built and tested locally (9.1–9.3); not deployed |
+| `core/` | the record on D1: targets, contributions, votes, moderation log; `AUTHOR_SECRET` | deployed 2026-12-06 at `https://api.atlasiran.org`; comments are not on the site yet (9.5) |
 | `door/` | the robot on Telegram, X and Instagram; `DOOR_SECRET` | not started (9.7–9.8) |
 
 **What the record never holds:** a handle, a platform id, a link to a post, an address, a time of day. A person is a
@@ -35,10 +35,12 @@ Moderation, until the console (10.5): `GET /admin/api/queue` and `POST /admin/ap
 
 Archive: `python3 pipeline/export_participation.py <api>` writes `data/participation/visible.json`.
 
-**Deploying needs the user's go-ahead** (plan 9.6): `wrangler d1 create`, the database id in `wrangler.toml`, the
-secrets, a route (e.g. `api.atlasiran.org`), the Turnstile site key, then the `participation` option in Atlas's
-`src/routes/constitutions/+page.svelte`. Before launch (9.5): the moderation policy and privacy note, a named
-moderator, and a check that Turnstile works from inside Iran.
+**Deployed** (plan 9.6, 2026-12-06): the database, the Turnstile site key and the custom domain are in
+`wrangler.toml`; the four secrets are on the Worker and in the user's login Keychain under
+`atlasiran-participation-core`. `AUTHOR_SECRET` must never change: every pseudonym depends on it. Redeploy with
+`npx wrangler deploy` (ask first). Comments reach the site only when Atlas's `src/routes/constitutions/+page.svelte`
+passes `participation: "https://api.atlasiran.org"`, and that waits for 9.5: the moderation policy and privacy note,
+a named moderator, and a check that Turnstile works from inside Iran.
 
 Files copied from the author's participation prototype (commit `cbec931`) say so in their first lines: `keys.ts`,
 `textcheck.ts`, `screen.ts`, parts of `http.ts`, the test setup, `test/golden-keys.json`.
