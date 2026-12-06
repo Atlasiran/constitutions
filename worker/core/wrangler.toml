@@ -1,0 +1,41 @@
+# The participation record (plan §12, 9.1-9.4). Nothing here is created or deployed yet: the D1 database, the
+# secrets and the route are made only after the user's go-ahead (plan 9.6).
+#
+# Secrets (never in this file; local development reads the same names from .dev.vars):
+#   npx wrangler secret put AUTHOR_SECRET     64+ hex characters: author and voter keys
+#   npx wrangler secret put LIMIT_SECRET      64+ hex characters: the rate limiter's daily key for an address
+#   npx wrangler secret put TURNSTILE_SECRET
+#   npx wrangler secret put ADMIN_TOKEN       the moderator's token for /admin/api/*
+name = "constitutions-participation-core"
+main = "src/index.ts"
+compatibility_date = "2026-10-19"
+workers_dev = false
+send_metrics = false
+
+# Logs would hold addresses and texts: none are kept.
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "constitutions-participation"
+database_id = "00000000-0000-0000-0000-000000000000"   # set when the database is created (ask first)
+migrations_dir = "migrations"
+
+# Posting and voting: 6 requests per visitor key per minute
+[[ratelimits]]
+name = "POST_LIMITER"
+namespace_id = "2101"
+simple = { limit = 6, period = 60 }
+
+# Screening of the queue and the retention purge
+[triggers]
+crons = ["*/10 * * * *"]
+
+[vars]
+ALLOWED_ORIGINS = "https://atlasiran.org,https://www.atlasiran.org"
+TURNSTILE_SITE_KEY = ""
+# "true": a comment that passes screening goes visible at once; otherwise a moderator approves each one
+AUTO_PUBLISH = "false"
+# rejected and withdrawn texts are emptied after this many days
+RETENTION_DAYS = "30"

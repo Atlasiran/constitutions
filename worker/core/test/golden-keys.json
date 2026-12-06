@@ -1,0 +1,68 @@
+{
+ "note": "Copied from the author's participation prototype (tests/golden-keys.json, commit cbec931): its principal and author-key cases, with invented secrets and ids. Our keys.ts keeps the same construction, so it must give the same keys.",
+ "cases": [
+  {
+   "door_secret": "4444444444444444444444444444444444444444444444444444444444444444",
+   "fn": "principal",
+   "args": [
+    "telegram",
+    42
+   ],
+   "key": "589a0beaadc27c906400f6ed609574ace0155c0faec2dd3c1eab961709268437"
+  },
+  {
+   "door_secret": "4444444444444444444444444444444444444444444444444444444444444444",
+   "fn": "principal",
+   "args": [
+    "telegram",
+    555000111
+   ],
+   "key": "c145a46d5cef5803447f99cf549c95e2d9c44aa4f6c64c81980ab1c682ebaff2"
+  },
+  {
+   "door_secret": "4444444444444444444444444444444444444444444444444444444444444444",
+   "fn": "principal",
+   "args": [
+    "demo",
+    42
+   ],
+   "key": "198979c61485e94a4fcd7a9a1574de8a2cfaa2b863c0f6c2c5330b2683e44578"
+  },
+  {
+   "secret": "1111111111111111111111111111111111111111111111111111111111111111",
+   "fn": "author_key",
+   "args": [
+    "T-001",
+    "589a0beaadc27c906400f6ed609574ace0155c0faec2dd3c1eab961709268437"
+   ],
+   "key": "8b222323d2ee"
+  },
+  {
+   "secret": "1111111111111111111111111111111111111111111111111111111111111111",
+   "fn": "author_key",
+   "args": [
+    "hook:H-1",
+    "589a0beaadc27c906400f6ed609574ace0155c0faec2dd3c1eab961709268437"
+   ],
+   "key": "d55ca79433f7"
+  },
+  {
+   "secret": "1111111111111111111111111111111111111111111111111111111111111111",
+   "fn": "author_key",
+   "args": [
+    "T-002",
+    "c145a46d5cef5803447f99cf549c95e2d9c44aa4f6c64c81980ab1c682ebaff2"
+   ],
+   "key": "870bca6334ff"
+  },
+  {
+   "secret": "1111111111111111111111111111111111111111111111111111111111111111",
+   "fn": "author_key",
+   "args": [
+    "\u062a\u0645\u0631\u06cc\u0646",
+    "589a0beaadc27c906400f6ed609574ace0155c0faec2dd3c1eab961709268437"
+   ],
+   "key": "c953589d4fb9"
+  }
+ ]
+}

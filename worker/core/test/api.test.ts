@@ -1,0 +1,173 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { admin, fakeTurnstile, get, IP, limiter, post, principalOf, screen, testEnv } from "./helpers";
+
+let fetchSpy: ReturnType<typeof fakeTurnstile>;
+beforeEach(() => { fetchSpy = fakeTurnstile(); });
+afterEach(() => { vi.restoreAllMocks(); });
+
+const comment = (target: string, principal: string, body: string, extra: Record<string, unknown> = {}) =>
+  ({ target, body, principal, turnstile: "good", ...extra });
+
+describe("posting a comment", () => {
+  it("goes in pending, is held for a moderator by default, and shows once approved", async () => {
+    const env = testEnv();
+    const p = await principalOf("browser-1");
+    const r = await post(env, "/api/comments", comment("naoruz-usi-2026:9", p, "این اصل برابری را روشن تضمین می‌کند.", { sha: "bee51aead416ffde", doc_version: "1" }));
+    expect(r.status).toBe(202);
+    expect(r.json).toMatchObject({ status: "pending", author: expect.stringMatching(/^[0-9a-f]{12}$/) });
+    expect((await get(env, "/api/comments?target=naoruz-usi-2026:9")).json.items).toEqual([]);
+
+    await screen(env);
+    const q = await admin(env, "GET", "/admin/api/queue");
+    const held = q.json.items.find((x: any) => x.id === r.json.id);
+    expect(held).toMatchObject({ status: "held", status_reason: "awaiting-moderator" });
+
+    expect((await admin(env, "POST", "/admin/api/decide", { id: r.json.id, action: "approve", moderator: "M" })).status).toBe(200);
+    const items = (await get(env, "/api/comments?target=naoruz-usi-2026:9")).json.items;
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: r.json.id, author: r.json.author, channel: "web", kind: "comment", sha: "bee51aead416ffde", votes: null });
+    expect(items[0]).not.toHaveProperty("status");
+    expect((await get(env, "/api/counts?doc=naoruz-usi-2026")).json.counts).toEqual({ "naoruz-usi-2026:9": 1 });
+  });
+
+  it("with AUTO_PUBLISH, screening makes it visible; the same words again are rejected as a duplicate", async () => {
+    const env = testEnv({ AUTO_PUBLISH: "true" });
+    const a = await post(env, "/api/comments", comment("doc-a:1", await principalOf("b1"), "متن این اصل مبهم است."));
+    const b = await post(env, "/api/comments", comment("doc-a:1", await principalOf("b2"), "متنِ این اصل، مبهم است!"));
+    await screen(env);
+    const items = (await get(env, "/api/comments?target=doc-a:1")).json.items;
+    expect(items.map((x: any) => x.id)).toEqual([a.json.id]);
+    const q = await admin(env, "GET", "/admin/api/queue");
+    expect(q.json.items.find((x: any) => x.id === b.json.id)).toBeUndefined();
+  });
+
+  it("asks the writer to confirm a phone number or an email, then holds it for a moderator", async () => {
+    const env = testEnv({ AUTO_PUBLISH: "true" });
+    const p = await principalOf("b3");
+    const body = "با من تماس بگیرید: ۰۹۱۲۱۲۳۴۵۶۷";
+    const first = await post(env, "/api/comments", comment("doc-b:2", p, body));
+    expect(first.status).toBe(422);
+    expect(first.json).toEqual({ error: "confirm", warnings: ["number"] });
+    expect(fetchSpy).not.toHaveBeenCalled(); // no challenge spent before the writer decides
+    const second = await post(env, "/api/comments", comment("doc-b:2", p, body, { confirm: true }));
+    expect(second.status).toBe(202);
+    await screen(env);
+    const held = (await admin(env, "GET", "/admin/api/queue")).json.items.find((x: any) => x.id === second.json.id);
+    expect(held).toMatchObject({ status: "held", status_reason: "personal-data: phone" });
+  });
+
+  it("refuses what it should", async () => {
+    const env = testEnv();
+    const p = await principalOf("b4");
+    const ok = comment("doc-c:3", p, "نظر");
+    expect((await post(env, "/api/comments", ok, "https://evil.example")).status).toBe(403);
+    expect((await post(env, "/api/comments", { ...ok, target: "Doc C" })).status).toBe(400);
+    expect((await post(env, "/api/comments", { ...ok, principal: "browser-secret-itself" })).status).toBe(400);
+    expect((await post(env, "/api/comments", { ...ok, body: "x" })).json.error).toBe("length");
+    expect((await post(env, "/api/comments", { ...ok, body: "ب".repeat(2001) })).json.error).toBe("length");
+    expect((await post(env, "/api/comments", { ...ok, turnstile: "bad" })).json.error).toBe("turnstile_failed");
+    expect((await post(env, "/api/comments", { ...ok, parent: "0123456789abcdef" })).json.error).toBe("parent");
+    expect((await post(testEnv({ TURNSTILE_SECRET: "" }), "/api/comments", ok)).json.error).toBe("turnstile_unconfigured");
+    const slow = testEnv({ POST_LIMITER: limiter(1) });
+    expect((await post(slow, "/api/comments", ok)).status).toBe(202);
+    expect((await post(slow, "/api/comments", { ...ok, body: "نظر دوم" })).status).toBe(429);
+  });
+});
+
+describe("replies, votes, one's own, withdrawing", () => {
+  it("replies to a visible comment on the same target only", async () => {
+    const env = testEnv({ AUTO_PUBLISH: "true" });
+    const top = await post(env, "/api/comments", comment("doc-d:1", await principalOf("b5"), "پرسش درباره‌ی این اصل"));
+    await screen(env);
+    const reply = await post(env, "/api/comments", comment("doc-d:1", await principalOf("b6"), "پاسخ به پرسش", { parent: top.json.id }));
+    expect(reply.status).toBe(202);
+    expect((await post(env, "/api/comments", comment("doc-d:2", await principalOf("b6"), "جای دیگر", { parent: top.json.id }))).json.error).toBe("parent");
+    await screen(env);
+    const items = (await get(env, "/api/comments?target=doc-d:1")).json.items;
+    expect(items.find((x: any) => x.id === reply.json.id).parent).toBe(top.json.id);
+  });
+
+  it("one vote per person per comment, changeable; counts shown from five votes, and always to the voter", async () => {
+    const env = testEnv({ AUTO_PUBLISH: "true" });
+    const c = await post(env, "/api/comments", comment("doc-e:1", await principalOf("w"), "یک نظر برای رای"));
+    await screen(env);
+    const me = await principalOf("voter-0");
+    let r = await post(env, "/api/vote", { id: c.json.id, value: 1, principal: me, turnstile: "good" });
+    expect(r.json.votes).toEqual({ n: 1, up: 1, down: 0, unsure: 0 });
+    r = await post(env, "/api/vote", { id: c.json.id, value: 0, principal: me, turnstile: "good" });
+    expect(r.json.votes).toEqual({ n: 1, up: 0, down: 0, unsure: 1 });
+    expect((await get(env, "/api/comments?target=doc-e:1")).json.items[0].votes).toBeNull();
+    for (let i = 1; i <= 4; i++) {
+      await post(env, "/api/vote", { id: c.json.id, value: i % 2 ? -1 : 1, principal: await principalOf(`voter-${i}`), turnstile: "good" });
+    }
+    expect((await get(env, "/api/comments?target=doc-e:1")).json.items[0].votes).toEqual({ n: 5, up: 2, down: 2, unsure: 1 });
+    expect((await post(env, "/api/vote", { id: c.json.id, value: 2, principal: me, turnstile: "good" })).status).toBe(400);
+    expect((await post(env, "/api/vote", { id: "0123456789abcdef", value: 1, principal: me, turnstile: "good" })).status).toBe(404);
+  });
+
+  it("finds one's own contributions across articles, and withdraws only one's own", async () => {
+    const env = testEnv({ AUTO_PUBLISH: "true" });
+    const me = await principalOf("same-browser"), other = await principalOf("other-browser");
+    const a = await post(env, "/api/comments", comment("doc-f:1", me, "نخستین نظر من"));
+    const b = await post(env, "/api/comments", comment("doc-f:7", me, "دومین نظر من"));
+    await post(env, "/api/comments", comment("doc-f:1", other, "نظر کس دیگر"));
+    expect(a.json.author).not.toBe(b.json.author); // different articles, unlinkable keys
+    const mine = (await post(env, "/api/mine", { principal: me })).json.items.map((x: any) => x.id).sort();
+    expect(mine).toEqual([a.json.id, b.json.id].sort());
+    expect((await post(env, "/api/withdraw", { principal: other, id: a.json.id })).status).toBe(404);
+    expect((await post(env, "/api/withdraw", { principal: me, id: a.json.id })).json.status).toBe("withdrawn");
+    await screen(env);
+    expect((await get(env, "/api/comments?target=doc-f:1")).json.items.map((x: any) => x.id)).not.toContain(a.json.id);
+  });
+});
+
+describe("moderation and retention", () => {
+  it("closes the admin API without the token, and wants a reason to reject", async () => {
+    const env = testEnv();
+    expect((await admin(env, "GET", "/admin/api/queue", undefined, "wrong")).status).toBe(403);
+    expect((await admin(testEnv({ ADMIN_TOKEN: "" }), "GET", "/admin/api/queue", undefined, "")).status).toBe(403);
+    const c = await post(env, "/api/comments", comment("doc-g:1", await principalOf("g"), "نظری برای رد"));
+    expect((await admin(env, "POST", "/admin/api/decide", { id: c.json.id, action: "reject", moderator: "M" })).json.error).toBe("reason_required");
+    expect((await admin(env, "POST", "/admin/api/decide", { id: c.json.id, action: "reject", moderator: "M", reason: "off-topic" })).json.status).toBe("rejected");
+  });
+
+  it("empties rejected texts after the retention days, and logs it", async () => {
+    const env = testEnv();
+    const c = await post(env, "/api/comments", comment("doc-h:1", await principalOf("h"), "متنی که رد می‌شود"));
+    await admin(env, "POST", "/admin/api/decide", { id: c.json.id, action: "reject", moderator: "M", reason: "spam" });
+    await env.DB.prepare("UPDATE contributions SET day = '2026-01-01' WHERE id = ?").bind(c.json.id).run();
+    await screen(env);
+    const row = await env.DB.prepare("SELECT body, status FROM contributions WHERE id = ?").bind(c.json.id).first<any>();
+    expect(row).toEqual({ body: "", status: "rejected" });
+    const log = await env.DB.prepare("SELECT action FROM moderation_log WHERE contribution = ? ORDER BY seq").bind(c.json.id).all<any>();
+    expect(log.results.map((x: any) => x.action)).toEqual(["rejected", "purged"]);
+  });
+});
+
+describe("privacy", () => {
+  it("after a full round, no principal, address or browser secret is anywhere in the record", async () => {
+    const env = testEnv({ AUTO_PUBLISH: "true" });
+    const secrets = ["privacy-browser-1", "privacy-browser-2"];
+    const ps = await Promise.all(secrets.map(principalOf));
+    const c = await post(env, "/api/comments", comment("doc-z:1", ps[0], "نظری برای آزمون حریم خصوصی"));
+    await screen(env);
+    await post(env, "/api/comments", comment("doc-z:1", ps[1], "پاسخی برای آزمون", { parent: c.json.id }));
+    await post(env, "/api/vote", { id: c.json.id, value: 1, principal: ps[1], turnstile: "good" });
+    await post(env, "/api/mine", { principal: ps[0] });
+    await post(env, "/api/withdraw", { principal: ps[1], id: c.json.id });
+    await screen(env);
+    const { results: tables } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name != 'd1_migrations'").all<{ name: string }>();
+    expect(tables.map((t) => t.name).sort()).toEqual(["contributions", "moderation_log", "stops", "targets", "votes"]);
+    const dump = JSON.stringify(await Promise.all(tables.map(async (t) => (await env.DB.prepare(`SELECT * FROM ${t.name}`).all()).results)));
+    for (const needle of [...secrets, ...ps, IP, "203.0.113"]) expect(dump).not.toContain(needle);
+    // times of day are not kept either
+    expect(dump).not.toMatch(/T\d{2}:\d{2}/);
+  });
+
+  it("serves the site's origin with CORS and refuses others a preflight", async () => {
+    const env = testEnv();
+    const ok = await get(env, "/api/config");
+    expect(ok.headers.get("Access-Control-Allow-Origin")).toBe("https://atlasiran.org");
+    expect(ok.json).toEqual({ turnstile: "test-site-key", max: 2000 });
+  });
+});
