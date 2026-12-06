@@ -1,5 +1,5 @@
-# The participation record (plan §12, 9.1-9.4). Nothing here is created or deployed yet: the D1 database, the
-# secrets and the route are made only after the user's go-ahead (plan 9.6).
+# The participation record (plan §12, 9.1-9.4). Created on 2026-12-06 in the personal Cloudflare account, on the
+# user's go-ahead: the D1 database, the secrets and the custom domain api.atlasiran.org (plan 9.6).
 #
 # Secrets (never in this file; local development reads the same names from .dev.vars):
 #   npx wrangler secret put AUTHOR_SECRET     64+ hex characters: author and voter keys
@@ -10,6 +10,8 @@ name = "constitutions-participation-core"
 main = "src/index.ts"
 compatibility_date = "2026-10-19"
 workers_dev = false
+# The only address: the account's workers.dev subdomain is never used
+routes = [{ pattern = "api.atlasiran.org", custom_domain = true }]
 send_metrics = false
 
 # Logs would hold addresses and texts: none are kept.
@@ -19,7 +21,7 @@ enabled = false
 [[d1_databases]]
 binding = "DB"
 database_name = "constitutions-participation"
-database_id = "00000000-0000-0000-0000-000000000000"   # set when the database is created (ask first)
+database_id = "675d4296-c66f-46dc-9142-4ac45659e305"
 migrations_dir = "migrations"
 
 # Posting and voting: 6 requests per visitor key per minute
@@ -34,7 +36,7 @@ crons = ["*/10 * * * *"]
 
 [vars]
 ALLOWED_ORIGINS = "https://atlasiran.org,https://www.atlasiran.org"
-TURNSTILE_SITE_KEY = ""
+TURNSTILE_SITE_KEY = "0x4AAAAAAGiWEtPH_9Uq3udj"   # widget "atlasiran.org constitutions", hostname atlasiran.org, Managed
 # "true": a comment that passes screening goes visible at once; otherwise a moderator approves each one
 AUTO_PUBLISH = "false"
 # rejected and withdrawn texts are emptied after this many days
