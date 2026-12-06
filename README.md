@@ -62,6 +62,16 @@ The other scripts run when their inputs change:
 
 Paid calls are cached by content hash, so nothing is re-queried when its inputs are unchanged.
 
+## Participation (in progress)
+
+<div dir="rtl" lang="fa">
+
+**هم‌نویس.** بخش مشارکت این اطلس بر پایه‌ی طرح «هم‌نویس» ساخته می‌شود، طرحی که Maz برای نوشتن هم‌زمان و همگانی قانون اساسی ساخته است. در این طرح هر اصل یک پرونده‌ی مستقل است و هر تغییر دلیل و تاریخچه دارد. هم‌طراحی این بخش با Maz است.
+
+</div>
+
+Comments, amendments and votes on each article of the drafts, built on Maz's design «هم‌نویس» (Hamnevis). Maz is co-designer. The design and the open work are in `plan-of-action.md` §12 and Phases 9–10. Nothing is live yet.
+
 ## Licence
 
 The code and our own data are AGPL 3. The vocabularies in `data/ontology/` are not: Constitute's is CC BY-NC 3.0, the Sartori layers CC BY-NC-SA 4.0, and tags made against them carry the same terms. See the README in each folder for attribution.

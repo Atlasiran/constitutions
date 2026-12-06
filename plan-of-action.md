@@ -1,7 +1,7 @@
 # Plan of action: Atlas × constitutions × normalcy
 
 This is the reference for anyone, human or agent, continuing this work. It records what exists, what has been decided, which rules are not negotiable, and what comes next.
-Last updated: 2026-10-04. Update the **Status** column and the **Log** at the bottom as work lands.
+Last updated: 2026-12-06. Update the **Status** column and the **Log** at the bottom as work lands.
 
 ---
 
@@ -28,7 +28,7 @@ Atlasiran/Atlas-website            ← main site (AtlasIran.org)
 
 | Repo | Local path | Remote | Stack | Deploy |
 |---|---|---|---|---|
-| Atlas | `~/Development/TCF-IT-Projects/Atlas-website` | `github.com/Atlasiran/Atlas-website` | SvelteKit 2 (Svelte 4), Tailwind 3, MDsveX, Supabase | GitHub Pages (`ADAPTER=static`, custom domain atlasiran.org, base `''`) + Cloudflare |
+| Atlas | `~/Development/TCF-IT-Projects/Atlas-website` | `github.com/Atlasiran/Atlas-website` | SvelteKit 3 (Svelte 5, components still in Svelte 4 syntax), Tailwind 3, MDsveX, Supabase (admin only) | GitHub Pages (`ADAPTER=static`, custom domain atlasiran.org, base `''`) + Cloudflare |
 | constitutions | `~/Development/TCF-IT-Projects/constitutions` | `github.com/Atlasiran/constitutions` (public, AGPL-3.0) | Python pipeline + a single-file vanilla JS site (`site/index.html`, "Constitutions Atlas") | Cloudflare Pages project `Constitutions-atlas-dev` (standalone preview) |
 | normalcy | `~/Development/IV/normalcy` | `github.com/jomhoor/normalcy` | Cloudflare Worker (TypeScript), `@anthropic-ai/sdk` | **normalcy.is** (domain added in Cloudflare; Worker route not configured yet) |
 
@@ -356,19 +356,49 @@ Source: the user's ideas in `local/notes.md` (gitignored), sorted and checked ag
 - **Checks and balances:** for each `constitution` / `constitution_proposal`, extract organs (parliament, head of state, government, courts, constitutional court, leader, councils) and their powers over each other: appoints, removes, vetoes, approves, oversees, judges, dissolves, amends. Each power cites its article (rule 6: an unknown article id rejects the item). Done through the Batch API, cached by content hash like the audits. Output per document: a power graph plus measures: organs no other organ can remove or review, appointment chains, judicial review, the amendment procedure.
 - **The "PCB" view:** the document as a wall of articles; edges drawn behind as orthogonal circuit traces; hover lights a trace, click opens the linked article and its comments. One document (or a pair) at a time, not the whole corpus.
 
-**Participation**
-- A separate Worker in this repo (`worker/`, Cloudflare D1), not in normalcy: normalcy stays the benchmark service. It calls normalcy for screening.
-- No login. Turnstile + per-IP rate limit (the code pattern already exists in normalcy, 1.2). Store no raw IP: a salted hash, salt rotated daily. No email asked.
-- Comment targets: a document, an article or an edge.
+**Participation** (revised 2026-12-06, see «Hamnevis» below)
+- Two Workers in this repo, not in normalcy (normalcy stays the benchmark service and is called for screening):
+  - `worker/door`: the robot on Telegram, X and Instagram. It holds `DOOR_SECRET`, turns a platform id into a principal, and passes only the principal and the text on.
+  - `worker/core`: the record on Cloudflare D1. It holds `AUTHOR_SECRET` and makes a different author key per article from the principal.
+  - The door can't open the record, and the record can't be tied to an account without the door's secret.
+- **Three ways in:**
+  - anonymous on the web: Turnstile + per-IP rate limit, the pattern in normalcy (1.2). The browser keeps a secret that gives a different pseudonym per article, exportable as a phrase;
+  - writing to the robot;
+  - the robot reading public posts about a draft, which become candidates for an editor.
+
+  No login, no email asked.
+- **Never stored:** handles, platform ids, links to posts, raw IPs. The rate-limit key is a salted hash, salt rotated daily, with a TTL. Days, not timestamps.
+- **Channels never add up:** web, Telegram, X, Instagram and public posts are separate rows, marked «باز و تاییدنشده». Nothing is shown as "the public's view".
+- **A pseudonym the person can claim:** through the robot now (`/mine`, `/correct`, `/withdraw`, `/forget` from the same account recompute the person's keys); later with a zero-knowledge proof (Phase 10, 10.9).
+- Comment targets: a document, an article (stable id `<uid>:<ordinal>` plus the text's `sha`, 9.0) or an edge.
 - A **cron job** (Cloudflare Cron Trigger) processes the queue: spam and language filters, a normalcy check (the Gate 2 `gate2-post` rubric, enabled for a `constitutions` key, still off for Jomhoor), dedup against existing comments. Then `pending` → `visible` / `rejected`, with the reason kept.
 - The site reads visible comments live from the Worker, cached. A daily GitHub Action exports them as JSON into the repo: archive and transparency, and the static build keeps working if the Worker is down.
 - **Contributions** (the **+** button): a new article, an amendment to one, or a new link. Same screening, plus: similar existing articles, a diff against the base text (additions green, removals red), and links suggested automatically. Shown grey beside their target until confirmed.
-- **Votes:** up and down, one per browser. Without identity a vote is a signal, not a decision. The AI's assessment (duplication, language, normalcy) is shown as one labelled advisory score, never counted as a voter.
-- **Who decides:** admins confirm, guided by votes, until Jomhoor can verify real, unique Iranians; then referendum-like votes decide (Phase 11).
+- **Votes:**
+  - Up, down or «هنوز نمی‌دانم», one per pseudonym per item. Without verified identity a vote is a signal, not a decision.
+  - Results are shown only after voting, and a group under five is hidden.
+  - The AI's assessment (duplication, language, normalcy) is shown as one labelled advisory score, never counted as a voter.
+- **Who decides:** Atlas is not a constituent body and adopts nothing. Admins confirm, guided by votes; "confirmed" means sent to the drafters as feedback. Minority views stay first-class text. Referendum-like votes wait for Jomhoor's verified identity (Phase 11).
+- **Statuses, one vocabulary:** guaranteed · restricted (`restricted_clawback`) · silent · contradicted · **disputed**. The first four come from the audit (5.5). `disputed` is raised when public comments contest an audit verdict. Every status is shown as an assessment with its benchmark provision.
+
+**Hamnevis («هم‌نویس», added 2026-12-06)**
+- Maz built a prototype for writing the constitution together, «هم‌نویس». Its idea, which we take as the design reference:
+  - each article is its own case file;
+  - drafts are read side by side against the benchmarks, with a status per article;
+  - comments attach per article and per numbered clause;
+  - amendments carry proposed text, a reason and evidence, and the text before the change is kept;
+  - a process runs: proposal → benchmark check → public debate → conflict check → decision → new version with its history.
+- The prototype keeps everything in one browser and signs in through ChatGPT. We build the shared version here, with Maz, credited as co-designer.
+- Decided (user, 2026-12-06):
+  1. Identity for now is the robot plus anonymous web participation (above), with a better identity later.
+  2. The existing drafts first, a community draft later (closes decision 1 below).
+  3. Built with Maz in this repo.
+  4. Code from the author's own participation prototype (private repo, from commit `cbec931`) is copied in under this repo's licence, with that project's names, strings and settings removed. Each copied file says where it came from.
+- Taken from Hamnevis: the reading pane (9.0), per-clause anchors, the amendment form (10.1), the share buttons. Not taken: the ChatGPT sign-in, in-browser OCR (our texts are already read), localStorage as the record.
 - **AI assistant** at the bottom of the page: questions about the corpus, answered only with citations to stored articles (rule 6), behind Turnstile and a rate limit, with answers cached.
 
 ### Decisions needed
-1. **What we co-author.** Annotations and amendments on the existing drafts, or one community draft? IOCCI (ghanoonasasi.org) already runs an open co-drafting wiki and forum for one text, and iran4all compares drafts. Recommendation: talk to both before Phase 10; build comments (Phase 9) regardless, since annotation of all drafts against the benchmark is what we have that they don't.
+1. ~~**What we co-author.** Annotations and amendments on the existing drafts, or one community draft?~~ Answered 2026-12-06: the existing drafts first, a community draft later. IOCCI (ghanoonasasi.org) runs an open co-drafting wiki for one text and iran4all compares drafts; talking to both (13.2) still comes before the community draft.
 2. ~~"An AI input at the bottom like open alice": which product is meant?~~ Answered 2026-10-02: a chat box, a text input like a chat assistant's, to talk with the texts (answers cite stored articles). Deferred to a later phase: it costs API money per question.
 3. ~~"Center for transitional justice": ICTJ, or a specific Iranian centre?~~ Answered 2026-10-02: **Center for Transitional Justice for Iran** («مرکز عدالت انتقالی برای ایران», ctjcenter.org, Canada); more from the user later. Besides outreach, its "Democratic Constitutional Design" programme is worth checking for documents and resources.
 4. Comment languages (Persian only, or also English, Kurdish, Azerbaijani Turkish…) and the moderation policy text, published before launch.
@@ -409,25 +439,31 @@ Topic tagging by meaning (Constitute vocabulary) moved earlier, to 7.7–7.11.
 | 8.3 | Checks and balances: extraction rubric, pilot on one document (cost measured), then the constitution group; power graph + measures | ☐ |
 | 8.4 | "PCB" view in the site: traces, hover, click-through; Persian RTL; works embedded in Atlas | ☐ |
 
-### Phase 9: comments (no login)
+### Phase 9: comments (anonymous web + robot)
 | # | Task | Status |
 |---|---|---|
-| 9.1 | `worker/`: D1 schema (comments, targets, votes, moderation log), `POST /comments` (Turnstile, rate limit, size limit), `GET /comments?target=` | ☐ |
-| 9.2 | Cron moderation: filters, normalcy Gate 2 check for the `constitutions` key, dedup; reasons kept | ☐ |
-| 9.3 | Site: comments under each article, then on edges (needs 8.2) | ☐ |
+| 9.0 | Anchors and the reading view. `build_site.py` gives every article row an `id` (`<uid>:<ordinal>`, unique; `(doc, n)` repeats 126 times in 5 documents) and the `sha` of its text. A «متن» / Read tab (`#read=<uid>[,<id>]`, Hamnevis's reading pane): the whole document article by article with anchors, numbered clauses, a second draft beside it, the audit's verdicts per article; corpus rows link to it. `disputed` added to the status vocabulary | ☐ |
+| 9.1 | `worker/core`: D1 schema (targets, contributions, votes, moderation log, stops), `POST /api/comments` (Turnstile, rate limit, size limit), `GET /api/comments?target=`, `GET /api/counts?doc=`; the per-article web pseudonym; tests (vitest, a scan that no handle, platform id or IP reaches any table) | ☐ |
+| 9.2 | Cron moderation: the Persian text check (warns before posting about numbers, emails, handles), screening untrusted text before any model reads it, the normalcy Gate 2 check for the `constitutions` key, dedup; reasons kept | ☐ |
+| 9.3 | Site: threads under each article in the Read tab (reply, vote, share), counts per article; then on edges (needs 8.2) | ☐ |
 | 9.4 | Daily export of visible comments to the repo (GitHub Action) | ☐ |
-| 9.5 | Moderation policy and privacy note, published; check that Turnstile works from inside Iran (with and without VPN) | ☐ |
+| 9.5 | Moderation policy and privacy note, published; a named moderator; check that Turnstile works from inside Iran (with and without VPN) | ☐ |
 | 9.6 | Deploy *(ask before deploying)* | ☐ |
+| 9.7 | `worker/door`, Telegram: the robot (deep link `?start=<id>` from each article; `/mine`, `/correct`, `/withdraw`, `/forget`); never writes first, one reply a day, «دیگر نه» stops it for good, says it is automatic and who answers for it. Public channels read through `t.me/s/<handle>`, names and ids stripped, `@` mentions and long numbers masked; posts become editor candidates. A test bot with invented content first; opening the real account *(ask first)* | ☐ |
+| 9.8 | The robot on X (pay per use: read the current prices first; mentions, messages, public search under a spend cap) and Instagram (reply only to someone who wrote first, within 24 hours; Meta app review; a path to a human) *(accounts and spending: ask first)* | ☐ |
 
-### Phase 10: contributions and co-authoring (after decision 1)
+### Phase 10: contributions and co-authoring (decision 1: existing drafts first)
 | # | Task | Status |
 |---|---|---|
-| 10.1 | **+** button: new article / amendment / link; compose mode with the page faded to 10% | ☐ |
+| 10.1 | **+** button: new article / amendment / link; compose mode with the page faded to 10%. Hamnevis's form: proposed text, reason, evidence (optional), the text before the change kept | ☐ |
 | 10.2 | Live suggestions while typing: similar articles, normalcy issues, diff against the base text | ☐ |
 | 10.3 | Lifecycle: submitted → screened → pending (grey) → voted → confirmed / rejected | ☐ |
 | 10.4 | Votes; AI advisory score shown separately | ☐ |
 | 10.5 | Admin console (confirm, reject with reason, merge duplicates) | ☐ |
 | 10.6 | AI assistant with validated citations | ☐ |
+| 10.7 | Hamnevis's AI layers ("AI amendment", "best synthesis of the public's amendments"): proposals only, labelled, every human text kept and linked, what the AI changed shown; only after an injection test set passes on public text | ☐ |
+| 10.8 | A community draft built from confirmed amendments (decision 1, later) | ☐ |
+| 10.9 | Claiming a pseudonym with a zero-knowledge proof: a short design comparing a Semaphore-style identity (commitment sent once through the robot; later proofs of "these are mine" or "one per article" without the handle) with a signed claim credential; a spike measuring proof verification in a Worker; licences; the bridge to Jomhoor's verified identity (11.1) | ☐ |
 
 ### Phase 11: verified voting
 | # | Task | Status |
@@ -446,7 +482,12 @@ Topic tagging by meaning (Constitute vocabulary) moved earlier, to 7.7–7.11.
 | 13.2 | Talk to IOCCI and iran4all (decision 1) *(ask before contacting anyone)* | ☐ |
 | 13.3 | Invitations to the platform once Phase 9 is live; a conference of drafters | ☐ |
 
-**Order:** 7 and 13.1 now (cheap, unblock the rest); 8.1–8.2 and 9 next, in parallel (9.3 on edges needs 8.2); 8.3 after a costed pilot; 10 after decision 1 and 12; 11 when Jomhoor is ready.
+**Order** (revised 2026-12-06):
+1. 7 and 13.1 now (cheap, unblock the rest).
+2. 9.0 next (no backend), then 9.1–9.5 with 9.7 (Telegram), then 9.8; 8.1–8.2 in parallel (9.3 on edges needs 8.2).
+3. 8.3 after a costed pilot.
+4. 10.1–10.5 after 9 and 12; 10.9's design alongside 9.7.
+5. 11 when Jomhoor is ready.
 
 ---
 
@@ -574,3 +615,14 @@ Topic tagging by meaning (Constitute vocabulary) moved earlier, to 7.7–7.11.
   - Deployed: constitutions `b0454eb` (Sartori layers) and `74ab399`, Atlas `bf06455`; live on atlasiran.org about 70 s after the push (topics data `114ff5a618d9`, the Naoruz audit in the rights view).
 - **2026-10-04 (sartori.network reviewed):**
   - The site is a Retina viewer of one concept graph built from the repository's vocabularies; no documents. Decided (user): no site of our own; a concept map built from our article tags goes in the Topics tab as 7.16, after the 7.12 review.
+- **2026-12-06 (Hamnevis, participation redesigned):**
+  - Read Maz's «هم‌نویس» prototype (one static page, nothing shared between browsers, sign-in through ChatGPT). Its design matches §12, and adds per-clause comments, amendment reasons and evidence, and a status per article against the benchmarks.
+  - Decided (user): the robot on Telegram, X and Instagram plus anonymous web participation instead of web-only; pseudonyms the person can claim, with a zero-knowledge proof later (10.9); the existing drafts first; built with Maz; the author's participation prototype copied in.
+  - §12 revised:
+    - two Workers (door and core, two secrets);
+    - what is never stored;
+    - separate channel rows;
+    - statuses with `disputed`;
+    - "confirmed" means feedback to the drafters.
+  - Tasks 9.0, 9.7, 9.8, 10.7–10.9 added; decision 1 closed.
+  - Corrected: Atlas runs on SvelteKit 3 with Svelte 5 (row 2).
