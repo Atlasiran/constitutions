@@ -1,7 +1,8 @@
 // Screening of untrusted text by shape: handles, links, phone numbers, emails, look-alike letters, honorifics and
-// Latin names. Copied from the author's participation prototype (services/observer/src/screen.ts, commit cbec931),
-// without its organisation-specific summary rule. Comments use the shape rules (screening.ts); a model's output
-// (10.7) will use all of them, run on the output itself, never on the model's report about it.
+// Latin names. Copied on 6 Dec 2026 from uncommitted work in progress in the author's participation prototype
+// (services/observer/src/screen.ts, never committed or reviewed there), without its organisation-specific summary
+// rule. Comments use the shape rules (screening.ts); a model's output (10.7) will use all of them, run on the output
+// itself, never on the model's report about it.
 //
 // It catches only what has a shape. A Persian name without an honorific looks like any other word; a person reads
 // what is held.

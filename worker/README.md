@@ -42,5 +42,8 @@ Archive: `python3 pipeline/export_participation.py <api>` writes `data/participa
 passes `participation: "https://api.atlasiran.org"`, and that waits for 9.5: the moderation policy and privacy note,
 a named moderator, and a check that Turnstile works from inside Iran.
 
-Files copied from the author's participation prototype (commit `cbec931`) say so in their first lines: `keys.ts`,
-`textcheck.ts`, `screen.ts`, parts of `http.ts`, the test setup, `test/golden-keys.json`.
+Files copied from the author's participation prototype say so in their first lines: `keys.ts`, `textcheck.ts`, parts
+of `http.ts`, the test setup and `test/golden-keys.json` from commit `cbec931`; `screen.ts` from uncommitted work in
+progress there (6 Dec 2026). `keys.ts` uses the prototype's key construction, so the two systems must **never share a
+secret**: with the same `AUTHOR_SECRET` or door secret, one person would get the same keys in both, and their records
+could be linked. Atlas's secrets were generated new on 6 Dec 2026.
