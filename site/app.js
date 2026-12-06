@@ -13,13 +13,19 @@
      hash      keep the view in location.hash for deep links (default true)
 
    Deep links: #corpus, #map, #search=<text>, #compare=<uid>,<uid>[,<topic>], #editions=<series>[,<uid>,<uid>],
-   #rights=<uid>[,<right>], #topics=<uid>[,<topic>], #topics=method
+   #rights=<uid>[,<right>], #topics=<uid>[,<topic>], #topics=method,
+   #read=<uid>[:<k>][,<uid>] (the k-th article of a document, optionally beside a second document)
    Only documents in the same comparison group can be compared (rule: like with like). */
 
 // Persian digits for the strings below
 const num2=n=>Number(n).toLocaleString("fa-IR",{useGrouping:false});
 const T={
  en:{corpus:"Corpus",map:"Similarity",compare:"Compare",editions:"Editions",search:"Search",rights:"Human rights",
+   read:"Read",rdtitle:"Read a document, article by article",
+   rdsub:"The whole text, one article at a time. Every article has its own link, and numbered clauses are marked. Where the document has been audited, each article shows the verdicts that cite it: an assessment against international human-rights law, not a decision.",
+   rddoc:"Document",rdbeside:"Beside it",rdnone:"—",rdcut:"The text continues in the PDF.",
+   rdlink:"Link to this article",rdcopied:"Link copied",rdnoarts:"This document is not split into articles.",
+   rdv:"Human-rights audit: an assessment, not a decision. Click for the reasoning.",
    ed:"Edition to edition",edsub:"Some drafts were revised and republished. Pick two editions of one draft: articles are matched across them, and each changed article shows what was removed (red) and added (green).",
    edpick:"Draft",edfrom:"Earlier",edto:"Later",
    edsum:(m,s,a,d)=>m+" articles in both, "+s+" of them unchanged · "+a+" added · "+d+" dropped",
@@ -35,11 +41,12 @@ const T={
    runrev:"Not yet reviewed: these verdicts come from the automated reading and its citation checks; no person has confirmed them yet.",
    rarts:"Articles cited",rbench:"Benchmark provisions",rquote:"Decisive words",rnoarts:"No article addresses this right.",
    ren:"English text; the Persian translation is pending.",rall:"All",
-   v:{guaranteed:"Guaranteed",restricted_clawback:"Restricted",contradicted:"Contradicted",silent:"Silent"},
+   v:{guaranteed:"Guaranteed",restricted_clawback:"Restricted",contradicted:"Contradicted",silent:"Silent",disputed:"Disputed"},
    vd:{guaranteed:"The document protects the right explicitly, at the level the treaties require.",
        restricted_clawback:"The document names the right, then takes it back: an open-ended condition (such as “Islamic standards” or “the law”), limiting it to some people, or restricting it beyond what the treaties allow.",
        contradicted:"The document goes against the right, e.g. by establishing discrimination, allowing a prohibited punishment, or placing an office above the right.",
-       silent:"The document does not address the right. Silence is itself a finding."},
+       silent:"The document does not address the right. Silence is itself a finding.",
+       disputed:"Public comments contest the audit's verdict on this right. The verdict stands as the audit gave it until a reviewer looks again."},
    mtitle:"How this was made",
    m:["The benchmark is international human-rights law, stored word for word with a stable ID for every paragraph (e.g. ICCPR.19.3). No national constitution is used as a standard; every document is only the object of assessment.",
       "Claude (Anthropic) reads the document article by article and gives one verdict per right, citing the articles and the treaty paragraphs it rests on and quoting the decisive words.",
@@ -139,6 +146,11 @@ const T={
    show:"Show",kindf:"Type",
    note:"Article counts come from automated parsing of the source PDFs and may miss or over-split articles in poorly typeset documents. Every article links to its page in the original PDF. Topic labels are keyword-based and shown for navigation, not as legal classification."},
  fa:{corpus:"پیکره",map:"شباهت",compare:"مقایسه",editions:"ویرایش‌ها",search:"جست‌وجو",rights:"حقوق بشر",
+   read:"متن",rdtitle:"خواندن سند، اصل به اصل",
+   rdsub:"متن کامل، اصل به اصل. هر اصل پیوند خودش را دارد و بندهای شماره‌دار نشانه‌گذاری شده‌اند. اگر سند سنجیده شده باشد، کنار هر اصل حکم‌هایی می‌آید که به آن استناد کرده‌اند: سنجشی در برابر حقوق بین‌الملل بشر، نه تصمیم.",
+   rddoc:"سند",rdbeside:"در کنارش",rdnone:"—",rdcut:"ادامه‌ی متن در فایل PDF است.",
+   rdlink:"پیوند به این اصل",rdcopied:"پیوند کپی شد",rdnoarts:"این سند به اصل‌ها تفکیک نشده است.",
+   rdv:"سنجش حقوق بشری: یک ارزیابی است، نه تصمیم. برای دیدن استدلال کلیک کنید.",
    ed:"ویرایش به ویرایش",edsub:"برخی پیش‌نویس‌ها بازنگری و دوباره منتشر شده‌اند. دو ویرایش از یک پیش‌نویس را برگزینید: اصول دو متن با هم جفت می‌شوند و در هر اصل تغییرکرده، آن‌چه حذف شده سرخ و آن‌چه افزوده شده سبز است.",
    edpick:"پیش‌نویس",edfrom:"ویرایش پیشین",edto:"ویرایش پسین",
    edsum:(m,s,a,d)=>[m+" اصل در هر دو، "+s+" تا بی‌تغییر",a+" افزوده",d+" حذف‌شده"].map(x=>x.replace(/\d+/g,n=>Number(n).toLocaleString("fa-IR"))).join(" · "),
@@ -154,11 +166,12 @@ const T={
    runrev:"هنوز بازبینی نشده: این حکم‌ها حاصل خوانش خودکار و وارسی خودکار استنادهاست و هنوز کسی آن‌ها را تأیید نکرده است.",
    rarts:"اصول استنادشده",rbench:"بندهای متن بالادستی",rquote:"عبارت تعیین‌کننده",rnoarts:"هیچ اصلی به این حق نپرداخته است.",
    ren:"متن انگلیسی؛ ترجمه‌ی فارسی در دست تهیه است.",rall:"همه",
-   v:{guaranteed:"تضمین‌شده",restricted_clawback:"مشروط‌شده",contradicted:"نقض‌شده",silent:"مسکوت"},
+   v:{guaranteed:"تضمین‌شده",restricted_clawback:"مشروط‌شده",contradicted:"نقض‌شده",silent:"مسکوت",disputed:"مورد اختلاف"},
    vd:{guaranteed:"سند این حق را صریحاً و در سطحی که معاهده‌ها می‌خواهند حمایت می‌کند.",
        restricted_clawback:"سند نام حق را می‌آورد و سپس آن را پس می‌گیرد: با قیدی باز (مانند «موازین اسلامی» یا «طبق قانون»)، با محدود کردن آن به گروهی از مردم، یا با محدودیتی فراتر از آنچه معاهده‌ها روا می‌دارند.",
        contradicted:"سند برخلاف این حق است؛ برای نمونه تبعیض برقرار می‌کند، مجازاتی ممنوع را روا می‌دارد یا مقامی را بالاتر از حق می‌نشاند.",
-       silent:"سند به این حق نپرداخته است. سکوت خود یک یافته است."},
+       silent:"سند به این حق نپرداخته است. سکوت خود یک یافته است.",
+       disputed:"نظرهای عمومی حکم سنجش را درباره‌ی این حق زیر سوال برده‌اند. تا بازبینی دوباره، حکم همان است که سنجش داده است."},
    mtitle:"روش کار",
    m:["متن بالادستی حقوق بین‌الملل بشر است که عین متن آن با شناسه‌ای پایدار برای هر بند نگهداری می‌شود (مانند ICCPR.19.3). هیچ قانون اساسی ملی معیار نیست؛ همه‌ی اسناد تنها موضوع سنجش‌اند.",
       "Claude (ساخت Anthropic) سند را اصل به اصل می‌خواند و برای هر حق یک حکم می‌دهد، با استناد به اصول سند و بندهای معاهده و نقل عبارت تعیین‌کننده.",
@@ -264,7 +277,7 @@ const BCOL=["var(--s1)","var(--s2)","var(--s3)"];
 // Comparison groups (plan §6): bylaws are never compared with constitutions.
 export const GROUP={constitution:"A",constitution_proposal:"A",bylaws:"B",
   charter:"C",program:"C",ideology:"C",treatise:"D"};
-const VIEWS=["corpus","map","compare","editions","search","rights","topics"];
+const VIEWS=["corpus","read","map","compare","editions","search","rights","topics"];
 
 // articles.json keeps the splitter's pattern for the unit; this is the word to show
 const UNITW={"شماره":["","Art."],"اص[سص]?ل":["اصل","Art."],"ماد[هدة]":["ماده","Art."],"بند":["بند","Clause"],"تبصره":["تبصره","Note"]};
@@ -278,6 +291,7 @@ export function mount(root, opts={}){
   let L=opts.lang||(embedded?"fa":"en"), CAT=[], AN=null, ARTS=[], view="corpus";
   let cmpA=null,cmpB=null,cmpT=null,q="",AUD=null,audDoc=null,audRight=null,audFilter=null;
   let TOP=null,topDoc=null,topLeaf=null,topPage=null,ED=null,edS=null,edA=null,edB=null,edAll=false,mapG="A",srchG=null;
+  let readDoc=null,readArt=null,readB=null,readScroll=false;
   const t=k=>T[L][k];
   const title=d=>L==="fa"?d.fa:d.en;
   const author=d=>L==="fa"?(d.author_fa||""):(d.author_en||"");
@@ -343,6 +357,8 @@ export function mount(root, opts={}){
     if(k==="rights"){const [a,r]=v.split(",");audDoc=a||null;audRight=r||null;}
     if(k==="topics"){const [a,r]=v.split(",");topPage=a==="method"?a:null;if(!topPage){topDoc=a||null;topLeaf=r||null;}}
     if(k==="editions"){const [s,a,b]=v.split(",");edS=s||null;edA=a||null;edB=b||null;}
+    if(k==="read"){const [a="",b]=v.split(","),i=a.lastIndexOf(":"),ord=i>0&&/^\d+$/.test(a.slice(i+1));
+      readDoc=(ord?a.slice(0,i):a)||null;readArt=ord?+a.slice(i+1):null;readB=b||null;readScroll=!!readArt;}
   }
   function writeHash(){
     if(!useHash)return;
@@ -353,8 +369,9 @@ export function mount(root, opts={}){
     if(view==="rights"&&audDoc)h+="="+[audDoc,audRight].filter(Boolean).join(",");
     if(view==="topics"&&(topPage||topDoc))h+="="+(topPage||[topDoc,topLeaf].filter(Boolean).join(","));
     if(view==="editions"&&edS)h+="="+[edS,edA,edB].filter(Boolean).join(",");
+    if(view==="read"&&readDoc)h+="="+[readDoc+(readArt?":"+readArt:""),readB].filter(Boolean).join(",");
     if(decodeURIComponent(location.hash.slice(1))!==h)
-      history.replaceState(history.state,"","#"+encodeURIComponent(h).replace(/%2C/g,",").replace(/%3D/g,"="));
+      history.replaceState(history.state,"","#"+encodeURIComponent(h).replace(/%2C/g,",").replace(/%3D/g,"=").replace(/%3A/g,":"));
   }
   const onHash=()=>{readHash();render();};
   if(useHash){readHash();addEventListener("hashchange",onHash);}
@@ -383,7 +400,7 @@ export function mount(root, opts={}){
       b.onclick=()=>{view=k;render()};tb.append(b);});
     VIEWS.forEach(k=>V(k).hidden=view!==k);
     if(!CAT.length)return;
-    ({corpus:corpusView,map:mapView,compare:compareView,editions:editionsView,search:searchView,rights:rightsView,topics:topicsView})[view]();
+    ({corpus:corpusView,read:readView,map:mapView,compare:compareView,editions:editionsView,search:searchView,rights:rightsView,topics:topicsView})[view]();
     writeHash();
   }
 
@@ -447,11 +464,12 @@ export function mount(root, opts={}){
       const b=BUCKET[d.type]??2;
       const tr=el("tr");
       tr.innerHTML=`<td class="num">${L==="fa"?esc(String(d.era||d.year||"—").replace(/[0-9]/g,c=>"۰۱۲۳۴۵۶۷۸۹"[c])):(d.year||"—")}</td>
-        <td class="ttl"><span class="dot" style="background:${BCOL[b]}"></span>${esc(title(d))}
+        <td class="ttl"><span class="dot" style="background:${BCOL[b]}"></span><a class="rd-go" href="#read=${esc(d.uid)}" data-read="${esc(d.uid)}">${esc(title(d))}</a>
           ${d.ocr?`<span class="flag">${t("ocr")}</span>`:""}${d.duplicate_of?`<span class="flag">${t("dup")}</span>`:""}${(d.confidence<0.8&&["draft","in_force","historical","transitional"].includes(d.type))?`<span class="flag quiet">${t("partial")}</span>`:""}
           <small>${pdfLink(d,0,d.source_pdf)}</small></td>
         <td>${esc(author(d))}</td><td class="num">${num(d.n_articles)}</td><td class="num">${num(d.n_pages)}</td>`;
       body.append(tr);});
+    body.querySelectorAll("[data-read]").forEach(a=>a.onclick=e=>{e.preventDefault();openRead(a.dataset.read)});
     tb.append(body);return tb;
   }
 
@@ -586,6 +604,82 @@ export function mount(root, opts={}){
       b.onclick=()=>{c.classList.toggle("open");b.textContent=c.classList.contains("open")?t("less"):t("more")};
       c.append(b);}
     return c;
+  }
+
+  /* ================= READ (Hamnevis's reading pane, plan 9.0) ================= */
+  // articles.json gives every article an id "<uid>:<k>", k its place in the document; comments attach to it
+  const ordOf=a=>+a.id.slice(a.id.lastIndexOf(":")+1);
+  const domId=id=>"qa-art-"+id.replace(/[^A-Za-z0-9_-]/g,"_");
+  const inSeries=uid=>Object.values(ED||{}).some(s=>s.docs.includes(uid));
+  function openRead(uid,k){readDoc=uid;readArt=k||null;readB=null;readScroll=true;view="read";render();
+    if(!readArt)V("read").scrollIntoView({block:"start"})}
+  // the audit's verdicts that cite each article: audit.py names segments "a12", the second article 12 "a12-2"
+  function auditByArticle(uid){
+    const A=((AUD&&AUD.audits)||[]).find(x=>x.uid===uid);if(!A)return null;
+    const seen={},sid={},by={};
+    docArts(uid).forEach(a=>{seen[a.n]=(seen[a.n]||0)+1;sid[a.id]="a"+a.n+(seen[a.n]>1?"-"+seen[a.n]:"")});
+    AUD.rights.forEach(R=>{const r=A.rights[R.id];if(r)r.segments.forEach(s=>(by[s]=by[s]||[]).push({R,v:r.verdict}))});
+    return {A,get:a=>by[sid[a.id]]||[]};
+  }
+  // numbered clauses («۱.», «2)») start a line of their own with an anchor, the way Hamnevis splits them; other line
+  // breaks are the PDF's wrapping and become spaces, as in the other views
+  function clauses(text,id){
+    const segs=[{c:null,t:[]}],seen={};
+    text.split("\n").forEach(line=>{
+      const m=/^\s*([0-9۰-۹٠-٩]{1,3})\s*[.)٫\-–:]/.exec(line);
+      if(!m){segs[segs.length-1].t.push(line);return}
+      const c=m[1].replace(/[۰-۹]/g,x=>x.charCodeAt(0)-1776).replace(/[٠-٩]/g,x=>x.charCodeAt(0)-1632);
+      seen[c]=(seen[c]||0)+1;segs.push({c:c+(seen[c]>1?"-"+seen[c]:""),t:[line]});});
+    return segs.filter(x=>x.t.join("").trim()).map(x=>x.c==null?`<span class="rd-ln">${esc(x.t.join(" "))}</span>`
+      :`<span class="rd-cl" id="${domId(id)}-c${x.c}">${esc(x.t.join(" "))}</span>`).join("");
+  }
+  function readCard(a,d,au){
+    const c=el("article","rd-art");c.id=domId(a.id);
+    const vs=au?au.get(a):[], cut=a.text.length>=2600&&!inSeries(a.doc);
+    c.innerHTML=`<div class="art-h"><a class="art-n" href="#read=${esc(a.id)}" title="${esc(t("rdlink"))}">${esc(artn(a))}</a>
+      <span class="art-p">${pdfLink(d,a.page,pg(a.page))}</span></div>
+      ${vs.length?`<div class="rd-v">${vs.map(({R,v})=>`<button type="button" class="vchip v-${v}" data-right="${esc(R.id)}" title="${esc(t("v")[v]+" · "+t("rdv"))}">${esc(L==="fa"?R.fa:R.en)}</button>`).join("")}</div>`:""}
+      <div class="fa rd-text" dir="rtl" lang="fa">${clauses(a.text,a.id)}</div>${cut?`<div class="sub">${esc(t("rdcut"))}</div>`:""}`;
+    c.querySelector(".art-n").onclick=e=>{e.preventDefault();
+      if(a.doc===readDoc){readArt=ordOf(a);writeHash()}
+      root.querySelectorAll(".rd-art.on").forEach(x=>x.classList.remove("on"));c.classList.add("on");
+      navigator.clipboard?.writeText(location.href.split("#")[0]+"#read="+a.id).then(()=>{
+        const r=c.querySelector(".art-n").getBoundingClientRect();showTip({clientX:r.left,clientY:r.bottom},esc(t("rdcopied")));setTimeout(hideTip,1200)},()=>{});};
+    c.querySelectorAll("[data-right]").forEach(b=>b.onclick=()=>{audDoc=a.doc;audRight=b.dataset.right;audFilter=null;view="rights";render();
+      V("rights").querySelector("details[open]")?.scrollIntoView({block:"center"})});
+    return c;
+  }
+  function readView(){
+    const v=V("read");v.innerHTML="";
+    const docs=CAT.filter(d=>d.n_articles>0);
+    if(!docs.some(d=>d.uid===readDoc)){readDoc=(docs.find(d=>d.type==="draft")||docs[0]).uid;readArt=null}
+    const D=docOf(readDoc), peers=docs.filter(d=>d.uid!==readDoc&&group(d)===group(D));
+    if(readB&&!peers.some(d=>d.uid===readB))readB=null;
+    const p=el("div","panel");
+    p.append(el("h2",null,esc(t("rdtitle"))),el("div","sub",esc(t("rdsub"))));
+    const pick=(label,cur,list,none,set)=>{
+      const w=el("div"),s=el("select");w.style.flex="1";w.style.minWidth="220px";s.setAttribute("aria-label",label);
+      if(none){const o=el("option",null,esc(t("rdnone")));o.value="";s.append(o)}
+      list.forEach(d=>{const o=el("option",null,esc(title(d))+" ("+num(d.n_articles)+")");o.value=d.uid;if(d.uid===cur)o.selected=true;s.append(o)});
+      s.disabled=!list.length;
+      s.onchange=()=>{set(s.value||null);readView();writeHash()};
+      w.append(el("div",null,`<small style="color:var(--ink-3)">${esc(label)}</small>`),s);return w};
+    const row=el("div","row cmp-row");
+    row.append(pick(t("rddoc"),readDoc,docs,false,u=>{readDoc=u;readArt=null}),pick(t("rdbeside"),readB,peers,true,u=>{readB=u}));
+    p.append(row);
+    const cols=el("div","rd-cols"+(readB?" two":""));
+    [readDoc,readB].filter(Boolean).forEach((uid,i)=>{
+      const d=docOf(uid),col=el("div","rd-col"),au=auditByArticle(uid),arts=docArts(uid),c=i?"var(--s2)":"var(--s1)";
+      col.append(el("h3",null,`<span class="dot" style="background:${c}"></span>${esc(title(d))}`),profile(d,c));
+      if(au)col.append(el("div",au.A.unreviewed?"aud-flag":"aud-meta",esc(au.A.unreviewed?t("runrev"):t("rreviewed")((au.A.review||{}).reviewer,(au.A.review||{}).date))));
+      if(!arts.length)col.append(el("div","empty",esc(t("rdnoarts"))));
+      arts.forEach(a=>col.append(readCard(a,d,au)));
+      cols.append(col);});
+    p.append(cols,el("div","note",esc(t("note"))));
+    v.append(p);
+    if(readArt){const x=root.querySelector("#"+CSS.escape(domId(readDoc+":"+readArt)));
+      if(x){x.classList.add("on");if(readScroll)requestAnimationFrame(()=>x.scrollIntoView({block:"center"}))}}
+    readScroll=false;
   }
 
   /* ================= EDITIONS ================= */
@@ -735,7 +829,7 @@ export function mount(root, opts={}){
     const tally=el("div","aud-tally");
     const all=el("button","vchip"+(audFilter?"":" on"),`${esc(t("rall"))} <b>${num(Object.keys(A.rights).length)}</b>`);
     all.onclick=()=>{audFilter=null;render()};tally.append(all);
-    VORDER.forEach(k=>{const b=el("button",`vchip v-${k}`+(audFilter===k?" on":""),`${esc(t("v")[k])} <b>${num(counts[k]||0)}</b>`);
+    VORDER.concat(counts.disputed?["disputed"]:[]).forEach(k=>{const b=el("button",`vchip v-${k}`+(audFilter===k?" on":""),`${esc(t("v")[k])} <b>${num(counts[k]||0)}</b>`);
       b.title=t("vd")[k];b.onclick=()=>{audFilter=audFilter===k?null:k;render()};tally.append(b)});
     p.append(tally);
     // one row per right, in the rubric's order
@@ -782,7 +876,7 @@ export function mount(root, opts={}){
     const p=el("div","panel");
     p.append(el("h2",null,esc(t("mtitle"))));
     const dl=el("dl","aud-defs");
-    VORDER.forEach(k=>{dl.append(el("dt",null,`<span class="vchip v-${k}">${esc(t("v")[k])}</span>`),el("dd",null,esc(t("vd")[k])))});
+    VORDER.concat("disputed").forEach(k=>{dl.append(el("dt",null,`<span class="vchip v-${k}">${esc(t("v")[k])}</span>`),el("dd",null,esc(t("vd")[k])))});
     p.append(dl);
     const ul=el("ul","aud-method");t("m").forEach(s=>ul.append(el("li",null,esc(s))));p.append(ul);
     if(A)p.append(el("div","note",esc(t("mmodel")(A.model,A.benchmark)+(A.by?" · "+t("mby"):""))));
