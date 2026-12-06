@@ -11,6 +11,7 @@
                host's dark mode (.dark on <html>), keeps its hands off <html>/<body>
      theme     "atlas" adds .qa-atlas (see atlas-theme.css)
      hash      keep the view in location.hash for deep links (default true)
+     participation  base URL of the participation API (worker/core); comments in the Read tab appear only with it
 
    Deep links: #corpus, #map, #search=<text>, #compare=<uid>,<uid>[,<topic>], #editions=<series>[,<uid>,<uid>],
    #rights=<uid>[,<right>], #topics=<uid>[,<topic>], #topics=method,
@@ -26,6 +27,17 @@ const T={
    rddoc:"Document",rdbeside:"Beside it",rdnone:"—",rdcut:"The text continues in the PDF.",
    rdlink:"Link to this article",rdcopied:"Link copied",rdnoarts:"This document is not split into articles.",
    rdv:"Human-rights audit: an assessment, not a decision. Click for the reasoning.",
+   cmn:n=>n?"Comments ("+n+")":"Comment",cmph:"Your comment on this article…",cmsend:"Send",cmreply:"Reply",
+   cmnote:"No name, no email, no login. Your browser keeps a key that gives you a different pseudonym on each article. Comments are read before they are shown. Atlas adopts nothing: what is said here is feedback for the people drafting.",
+   cmsent:"Received. It will be shown once it has been read.",cmconfirm:"Your text contains ",cmanyway:"Send anyway",
+   cmwarn:{number:"a long number (a phone, card or ID number?)",email:"an email address",handle:"a handle (@…)",link:"a link"},
+   cmnone:"No comments on this article yet.",cmerr:"The comments service could not be reached.",cmload:"Loading…",
+   cmup:"Agree",cmdown:"Disagree",cmunsure:"Not sure yet",cmvotes:v=>v.up+" agree · "+v.down+" disagree · "+v.unsure+" not sure",
+   cmchanged:"The article's text has changed since this comment.",cmwho:"Pseudonym on this article",
+   cmmine:"My comments",cmminenone:"No comments from this browser.",cmwithdraw:"Withdraw",
+   cmstatus:{pending:"waiting to be read",held:"waiting for a moderator",visible:"shown",rejected:"not shown",withdrawn:"withdrawn"},
+   cmshare:"Share this article",cmrate:"Too many requests; try again in a minute.",cmlen:"2 to 2,000 characters.",
+   cmtsfail:"The check that you are a person did not pass; try again.",
    ed:"Edition to edition",edsub:"Some drafts were revised and republished. Pick two editions of one draft: articles are matched across them, and each changed article shows what was removed (red) and added (green).",
    edpick:"Draft",edfrom:"Earlier",edto:"Later",
    edsum:(m,s,a,d)=>m+" articles in both, "+s+" of them unchanged · "+a+" added · "+d+" dropped",
@@ -151,6 +163,17 @@ const T={
    rddoc:"سند",rdbeside:"در کنارش",rdnone:"—",rdcut:"ادامه‌ی متن در فایل PDF است.",
    rdlink:"پیوند به این اصل",rdcopied:"پیوند کپی شد",rdnoarts:"این سند به اصل‌ها تفکیک نشده است.",
    rdv:"سنجش حقوق بشری: یک ارزیابی است، نه تصمیم. برای دیدن استدلال کلیک کنید.",
+   cmn:n=>n?"نظرها ("+num2(n)+")":"نظر بدهید",cmph:"نظر شما درباره‌ی این اصل…",cmsend:"ارسال",cmreply:"پاسخ",
+   cmnote:"نه نام، نه ایمیل، نه ورود. مرورگر شما کلیدی نگه می‌دارد که در هر اصل نام مستعار دیگری به شما می‌دهد. نظرها پیش از نمایش خوانده می‌شوند. اطلس چیزی را تصویب نمی‌کند: آن‌چه این‌جا گفته می‌شود بازخوردی است برای نویسندگان پیش‌نویس‌ها.",
+   cmsent:"رسید. پس از خوانده‌شدن نمایش داده می‌شود.",cmconfirm:"متن شما دارد: ",cmanyway:"با این حال ارسال شود",
+   cmwarn:{number:"عددی بلند (شماره‌ی تلفن، کارت یا شناسایی؟)",email:"نشانی ایمیل",handle:"شناسه‌ی کاربری (@…)",link:"پیوند"},
+   cmnone:"هنوز نظری درباره‌ی این اصل نیامده است.",cmerr:"دسترسی به سرویس نظرها ممکن نشد.",cmload:"در حال بارگیری…",
+   cmup:"موافقم",cmdown:"مخالفم",cmunsure:"هنوز نمی‌دانم",cmvotes:v=>num2(v.up)+" موافق · "+num2(v.down)+" مخالف · "+num2(v.unsure)+" هنوز نمی‌دانم",
+   cmchanged:"متن این اصل پس از این نظر تغییر کرده است.",cmwho:"نام مستعار در این اصل",
+   cmmine:"نظرهای من",cmminenone:"از این مرورگر نظری ثبت نشده است.",cmwithdraw:"پس گرفتن",
+   cmstatus:{pending:"در انتظار خواندن",held:"در انتظار بازبین",visible:"نمایش داده شده",rejected:"نمایش داده نشده",withdrawn:"پس گرفته شده"},
+   cmshare:"هم‌رسانی این اصل",cmrate:"درخواست‌ها زیاد است؛ یک دقیقه‌ی دیگر دوباره بکوشید.",cmlen:"دو تا ۲٬۰۰۰ نویسه.",
+   cmtsfail:"آزمون انسان‌بودن پذیرفته نشد؛ دوباره بکوشید.",
    ed:"ویرایش به ویرایش",edsub:"برخی پیش‌نویس‌ها بازنگری و دوباره منتشر شده‌اند. دو ویرایش از یک پیش‌نویس را برگزینید: اصول دو متن با هم جفت می‌شوند و در هر اصل تغییرکرده، آن‌چه حذف شده سرخ و آن‌چه افزوده شده سبز است.",
    edpick:"پیش‌نویس",edfrom:"ویرایش پیشین",edto:"ویرایش پسین",
    edsum:(m,s,a,d)=>[m+" اصل در هر دو، "+s+" تا بی‌تغییر",a+" افزوده",d+" حذف‌شده"].map(x=>x.replace(/\d+/g,n=>Number(n).toLocaleString("fa-IR"))).join(" · "),
@@ -639,12 +662,17 @@ export function mount(root, opts={}){
     c.innerHTML=`<div class="art-h"><a class="art-n" href="#read=${esc(a.id)}" title="${esc(t("rdlink"))}">${esc(artn(a))}</a>
       <span class="art-p">${pdfLink(d,a.page,pg(a.page))}</span></div>
       ${vs.length?`<div class="rd-v">${vs.map(({R,v})=>`<button type="button" class="vchip v-${v}" data-right="${esc(R.id)}" title="${esc(t("v")[v]+" · "+t("rdv"))}">${esc(L==="fa"?R.fa:R.en)}</button>`).join("")}</div>`:""}
-      <div class="fa rd-text" dir="rtl" lang="fa">${clauses(a.text,a.id)}</div>${cut?`<div class="sub">${esc(t("rdcut"))}</div>`:""}`;
+      <div class="fa rd-text" dir="rtl" lang="fa">${clauses(a.text,a.id)}</div>${cut?`<div class="sub">${esc(t("rdcut"))}</div>`:""}
+      ${API?`<div class="cm-bar"><button type="button" class="ghost rd-cm-btn" data-id="${esc(a.id)}">${esc(t("cmn")(COUNTS[a.id]||0))}</button></div><div class="rd-thread" hidden></div>`:""}`;
     c.querySelector(".art-n").onclick=e=>{e.preventDefault();
       if(a.doc===readDoc){readArt=ordOf(a);writeHash()}
       root.querySelectorAll(".rd-art.on").forEach(x=>x.classList.remove("on"));c.classList.add("on");
       navigator.clipboard?.writeText(location.href.split("#")[0]+"#read="+a.id).then(()=>{
         const r=c.querySelector(".art-n").getBoundingClientRect();showTip({clientX:r.left,clientY:r.bottom},esc(t("rdcopied")));setTimeout(hideTip,1200)},()=>{});};
+    if(API){const box=c.querySelector(".rd-thread"),btn=c.querySelector(".rd-cm-btn");
+      const open=()=>{box.hidden=false;openThreads.add(a.id);showThread(a,d,box)};
+      btn.onclick=()=>{if(box.hidden)open();else{box.hidden=true;openThreads.delete(a.id)}};
+      if(openThreads.has(a.id))open();}
     c.querySelectorAll("[data-right]").forEach(b=>b.onclick=()=>{audDoc=a.doc;audRight=b.dataset.right;audFilter=null;view="rights";render();
       V("rights").querySelector("details[open]")?.scrollIntoView({block:"center"})});
     return c;
@@ -667,6 +695,7 @@ export function mount(root, opts={}){
     const row=el("div","row cmp-row");
     row.append(pick(t("rddoc"),readDoc,docs,false,u=>{readDoc=u;readArt=null}),pick(t("rdbeside"),readB,peers,true,u=>{readB=u}));
     p.append(row);
+    if(API){p.append(minePanel());loadCounts(readDoc);if(readB)loadCounts(readB);}
     const cols=el("div","rd-cols"+(readB?" two":""));
     [readDoc,readB].filter(Boolean).forEach((uid,i)=>{
       const d=docOf(uid),col=el("div","rd-col"),au=auditByArticle(uid),arts=docArts(uid),c=i?"var(--s2)":"var(--s1)";
@@ -680,6 +709,114 @@ export function mount(root, opts={}){
     if(readArt){const x=root.querySelector("#"+CSS.escape(domId(readDoc+":"+readArt)));
       if(x){x.classList.add("on");if(readScroll)requestAnimationFrame(()=>x.scrollIntoView({block:"center"}))}}
     readScroll=false;
+  }
+
+  /* ---------- comments (plan 9.3): only when opts.participation names the API ---------- */
+  const API=opts.participation?String(opts.participation).replace(/\/+$/,""):null;
+  let CFG=null;const COUNTS={},openThreads=new Set();
+  async function api(path,body){
+    // reads revalidate: right after posting or screening the cached list would be stale
+    const r=await fetch(API+path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{cache:"no-cache"});
+    let j=null;try{j=await r.json()}catch(e){}
+    return {status:r.status,json:j};
+  }
+  const config=()=>CFG?Promise.resolve(CFG):api("/api/config").then(r=>CFG=r.json||{}).catch(()=>CFG={});
+  // the browser's key: a random secret kept here. The API sees only its SHA-256 and keeps a different key per article.
+  async function principal(){
+    let s=null;try{s=localStorage.getItem("qa-key")}catch(e){}
+    if(!s||!/^[0-9a-f]{64}$/.test(s)){s=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+      try{localStorage.setItem("qa-key",s)}catch(e){}}
+    const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));
+    return Array.from(new Uint8Array(h),b=>b.toString(16).padStart(2,"0")).join("");
+  }
+  let tsLoad=null;
+  const tsScript=()=>tsLoad||(tsLoad=new Promise((ok,no)=>{if(window.turnstile)return ok(window.turnstile);
+    const sc=document.createElement("script");sc.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";sc.async=true;
+    sc.onload=()=>ok(window.turnstile);sc.onerror=()=>{tsLoad=null;no(new Error("turnstile"))};document.head.append(sc)}));
+  // one Turnstile token for one request; no site key (local development) gives none
+  async function challenge(box){
+    const cfg=await config();if(!cfg.turnstile)return "";
+    const ts=await tsScript();
+    return new Promise((ok,no)=>{const w=el("div","cm-ts");box.append(w);
+      const id=ts.render(w,{sitekey:cfg.turnstile,language:L,callback:tok=>{ok(tok);setTimeout(()=>{try{ts.remove(id)}catch(e){}w.remove()},0)},
+        "error-callback":()=>{w.remove();no(new Error("turnstile"))}})});
+  }
+  const dayf=d=>{try{return new Intl.DateTimeFormat(L==="fa"?"fa-IR-u-ca-persian":"en-GB",{year:"numeric",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(d+"T12:00:00Z"))}catch(e){return d}};
+  async function loadCounts(uid){
+    try{const r=await api("/api/counts?doc="+encodeURIComponent(uid));Object.assign(COUNTS,(r.json&&r.json.counts)||{})}catch(e){return}
+    root.querySelectorAll(".rd-cm-btn").forEach(b=>b.textContent=t("cmn")(COUNTS[b.dataset.id]||0));
+  }
+  const errText=e=>e==="rate_limited"?t("cmrate"):e==="length"?t("cmlen"):String(e||"").startsWith("turnstile")?t("cmtsfail"):t("cmerr");
+  function composer(a,d,parent,done){
+    const f=el("form","cm-form");
+    f.innerHTML=`<textarea dir="auto" rows="3" maxlength="2000" placeholder="${esc(t("cmph"))}"></textarea>
+      <div class="cm-f"><button type="submit" class="ghost cm-send">${esc(t("cmsend"))}</button><span class="cm-msg"></span></div>`;
+    const ta=f.querySelector("textarea"),msg=f.querySelector(".cm-msg"),btn=f.querySelector("button");
+    let tok="",confirm=false;
+    f.onsubmit=async e=>{e.preventDefault();
+      const body=ta.value.trim();if(body.length<2||body.length>2000){msg.textContent=t("cmlen");return}
+      btn.disabled=true;msg.textContent="…";
+      try{
+        const p=await principal();
+        if(!tok)tok=await challenge(f);
+        const r=await api("/api/comments",{target:a.id,body,principal:p,turnstile:tok,parent:parent||null,sha:a.sha,doc_version:d.version||null,confirm});
+        if(r.status===422&&r.json&&r.json.error==="confirm"){
+          // the token was not spent: the API asks before it checks the challenge
+          msg.innerHTML=esc(t("cmconfirm")+r.json.warnings.map(w=>t("cmwarn")[w]||w).join(L==="fa"?"، ":", "))+` <button type="button" class="ghost">${esc(t("cmanyway"))}</button>`;
+          msg.querySelector("button").onclick=()=>{confirm=true;f.requestSubmit()};
+        }else if(r.status===202){ta.value="";tok="";confirm=false;msg.textContent=t("cmsent");if(done)done()}
+        else{tok="";msg.textContent=errText(r.json&&r.json.error)}
+      }catch(err){tok="";msg.textContent=errText(err&&err.message)}
+      btn.disabled=false};
+    return f;
+  }
+  async function showThread(a,d,box){
+    box.innerHTML=`<div class="sub">${esc(t("cmload"))}</div>`;
+    let items;
+    try{const r=await api("/api/comments?target="+encodeURIComponent(a.id));if(r.status!==200)throw 0;items=r.json.items}
+    catch(e){box.innerHTML=`<div class="empty">${esc(t("cmerr"))}</div>`;return}
+    box.innerHTML="";
+    const kids={};items.forEach(c=>(kids[c.parent||""]=kids[c.parent||""]||[]).push(c));
+    const list=el("div","cm-list");
+    const draw=(c,depth,into)=>{
+      const it=el("div","cm"+(depth?" cm-reply":""));
+      it.innerHTML=`<div class="cm-h"><span class="cm-who" title="${esc(t("cmwho"))}">${esc(c.author.slice(0,6))}</span><span class="cm-day">${esc(dayf(c.day))}</span></div>
+        <div class="cm-b" dir="auto">${esc(c.body)}</div>${c.sha&&a.sha&&c.sha!==a.sha?`<div class="sub">${esc(t("cmchanged"))}</div>`:""}
+        <div class="cm-a">${[["up",1],["down",-1],["unsure",0]].map(([k,v])=>`<button type="button" class="ghost" data-vote="${v}">${esc(t("cm"+k))}</button>`).join("")}
+          <span class="cm-t">${c.votes?esc(t("cmvotes")(c.votes)):""}</span>${depth<3?`<button type="button" class="ghost" data-reply>${esc(t("cmreply"))}</button>`:""}</div>`;
+      it.querySelectorAll("[data-vote]").forEach(b=>b.onclick=async()=>{
+        const out=it.querySelector(".cm-t");it.querySelectorAll("[data-vote]").forEach(x=>x.disabled=true);
+        try{const r=await api("/api/vote",{id:c.id,value:+b.dataset.vote,principal:await principal(),turnstile:await challenge(it)});
+          out.textContent=r.status===200?t("cmvotes")(r.json.votes):errText(r.json&&r.json.error);
+          if(r.status===200)it.querySelectorAll("[data-vote]").forEach(x=>x.classList.toggle("on",x===b))}
+        catch(err){out.textContent=errText(err&&err.message)}
+        it.querySelectorAll("[data-vote]").forEach(x=>x.disabled=false)});
+      const rb=it.querySelector("[data-reply]");
+      if(rb)rb.onclick=()=>{const f=it.querySelector(":scope > .cm-form");if(f){f.remove();return}it.append(composer(a,d,c.id))};
+      into.append(it);(kids[c.id]||[]).forEach(k=>draw(k,depth+1,it));};
+    (kids[""]||[]).forEach(c=>draw(c,0,list));
+    if(!items.length)list.append(el("div","sub",esc(t("cmnone"))));
+    const link=location.href.split("#")[0]+"#read="+a.id, txt=title(docOf(a.doc))+" · "+artn(a);
+    const share=el("div","cm-share",`${esc(t("cmshare"))}: `+[["X","https://x.com/intent/post?text="+encodeURIComponent(txt)+"&url="+encodeURIComponent(link)],
+      ["Telegram","https://t.me/share/url?url="+encodeURIComponent(link)+"&text="+encodeURIComponent(txt)],
+      ["WhatsApp","https://wa.me/?text="+encodeURIComponent(txt+" "+link)]].map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${n}</a>`).join(" · "));
+    box.append(list,composer(a,d,null),share,el("div","note",esc(t("cmnote"))));
+  }
+  function minePanel(){
+    const w=el("details","cm-mine");w.append(el("summary",null,esc(t("cmmine"))));
+    const body=el("div");w.append(body);
+    w.ontoggle=async()=>{if(!w.open)return;body.innerHTML=`<div class="sub">${esc(t("cmload"))}</div>`;
+      try{const r=await api("/api/mine",{principal:await principal()});if(r.status!==200)throw r.json&&r.json.error;
+        body.innerHTML="";if(!r.json.items.length){body.append(el("div","sub",esc(t("cmminenone"))));return}
+        r.json.items.forEach(c=>{const row=el("div","cm-mrow");
+          row.innerHTML=`<a href="#read=${esc(c.target)}">${esc(c.target)}</a> · <span class="sub">${esc(dayf(c.day))} · ${esc(t("cmstatus")[c.status]||c.status)}</span>
+            <div class="cm-b" dir="auto">${esc(c.body)}</div>${c.status!=="withdrawn"?`<button type="button" class="ghost">${esc(t("cmwithdraw"))}</button>`:""}`;
+          const b=row.querySelector("button");
+          if(b)b.onclick=async()=>{b.disabled=true;const x=await api("/api/withdraw",{principal:await principal(),id:c.id}).catch(()=>null);
+            if(x&&x.status===200){b.remove();row.querySelector(".sub").textContent=dayf(c.day)+" · "+t("cmstatus").withdrawn}else b.disabled=false};
+          body.append(row)})}
+      catch(err){body.innerHTML=`<div class="empty">${esc(errText(err))}</div>`}};
+    return w;
   }
 
   /* ================= EDITIONS ================= */

@@ -301,3 +301,24 @@
 .qa-root .rd-ln{display:block}
 .qa-root .rd-cl{display:block;padding-inline-start:.5em;border-inline-start:2px solid var(--line-2);margin-block:2px}
 @media (max-width:760px){.qa-root .rd-cols.two{grid-template-columns:minmax(0,1fr)}}
+/* Comments (plan 9.3) */
+.qa-root .cm-bar{margin-block-start:8px}
+.qa-root .rd-cm-btn{font-size:12px;padding:2px 10px}
+.qa-root .rd-thread{margin-block-start:10px;border-block-start:1px solid var(--line-2);padding-block-start:10px}
+.qa-root .cm{border-inline-start:2px solid var(--line);padding-inline-start:10px;margin-block:8px}
+.qa-root .cm-reply{margin-inline-start:6px}
+.qa-root .cm-h{display:flex;gap:10px;align-items:baseline;font-size:11.5px;color:var(--ink-3)}
+.qa-root .cm-who{font-family:var(--f-mono);color:var(--accent)}
+.qa-root .cm-b{font-size:13.5px;line-height:1.8;white-space:pre-line;margin-block:3px}
+.qa-root .cm-a{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.qa-root .cm-a button{font-size:11.5px;padding:1px 8px}
+.qa-root .cm-a button.on{outline:2px solid var(--accent);outline-offset:1px}
+.qa-root .cm-t{color:var(--ink-3)}
+.qa-root .cm-form{display:grid;gap:6px;margin-block:10px}
+.qa-root .cm-form textarea{width:100%;font:inherit;font-size:13.5px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical}
+.qa-root .cm-f{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2)}
+.qa-root .cm-share{font-size:12px;color:var(--ink-3);margin-block:6px}
+.qa-root .cm-share a{color:inherit}
+.qa-root .cm-mine{margin-block:12px 0;font-size:13px}
+.qa-root .cm-mine summary{cursor:pointer;color:var(--accent)}
+.qa-root .cm-mrow{border-block-end:1px solid var(--line-2);padding-block:8px}
