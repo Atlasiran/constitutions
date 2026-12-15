@@ -3,6 +3,9 @@
 
 const encoder = new TextEncoder();
 
+/** Browsers that have been here once never use plain http again for this host. */
+export const HSTS = "max-age=31536000";
+
 /** Hash both sides first, so neither the comparison nor a length check says how much of a guess was right. */
 export async function sameSecret(given: string, expected: string): Promise<boolean> {
   const [a, b] = await Promise.all([given, expected].map((s) => crypto.subtle.digest("SHA-256", encoder.encode(s))));
@@ -22,6 +25,7 @@ export function json(body: unknown, status = 200, origin: string | null = null, 
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "X-Robots-Tag": "noindex",
+    "Strict-Transport-Security": HSTS,
   };
   if (origin) {
     headers["Access-Control-Allow-Origin"] = origin;
@@ -40,6 +44,7 @@ export function preflight(origin: string | null): Response {
       "Access-Control-Allow-Headers": "Content-Type",
       "Access-Control-Max-Age": "86400",
       "Vary": "Origin",
+      "Strict-Transport-Security": HSTS,
     },
   });
 }

@@ -24,8 +24,8 @@ database_name = "constitutions-participation"
 database_id = "675d4296-c66f-46dc-9142-4ac45659e305"
 migrations_dir = "migrations"
 
-# Posting, voting, one's own list and withdrawing, two limits a minute: 10 per person (their network and browser key)
-# and 120 per network (an IPv4 address or an IPv6 /64), so many people behind one carrier address (CGNAT, common on
+# Posting, voting, one's own list and withdrawing, two limits a minute: about 10 per person (their network and browser
+# key) and about 120 per network (the binding counts per location and syncs with a delay: a brake, not a quota) (an IPv4 address or an IPv6 /64), so many people behind one carrier address (CGNAT, common on
 # Iran's mobile networks) don't block each other
 [[ratelimits]]
 name = "POST_LIMITER"

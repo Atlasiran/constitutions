@@ -22,6 +22,8 @@ export interface Env {
   AUTO_PUBLISH?: string;
   /** Rejected and withdrawn texts are emptied after this many days. */
   RETENTION_DAYS?: string;
+  /** "false" only for local development: plain http is otherwise redirected to https. */
+  HTTPS_ONLY?: string;
   /** "true" only for local development: posting without Turnstile. */
   DEV_NO_TURNSTILE?: string;
 }

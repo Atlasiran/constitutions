@@ -3,6 +3,8 @@
 // moderator types the token, which stays in this tab only (sessionStorage). Comment texts reach the page only as
 // textContent, never as HTML, so a comment cannot run code next to the token.
 
+import { HSTS } from "./http";
+
 const REASONS: Record<string, string> = {
   "personal-data": "داده‌ی شخصی",
   violence: "تهدید یا فراخوان به خشونت",
@@ -120,6 +122,7 @@ export function adminPage(js?: string): Response {
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
       "X-Robots-Tag": "noindex",
+      "Strict-Transport-Security": HSTS,
     },
   });
 }

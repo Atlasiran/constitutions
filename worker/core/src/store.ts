@@ -7,13 +7,17 @@ export type Status = "pending" | "held" | "visible" | "rejected" | "withdrawn";
 export interface Contribution {
   id: string;
   target: string;
-  kind: "comment" | "amendment" | "public_post";
+  kind: "comment" | "amendment" | "public_post" | "item";
   channel: string;
   author: string;
   parent: string | null;
   body: string;
   doc_version: string | null;
   sha: string | null;
+  /** Items: what the draft says now. */
+  reason?: string | null;
+  /** Items: the basis (a topic of the Sartori layers). */
+  evidence?: string | null;
   status: Status;
   status_reason: string | null;
   day: string;
@@ -46,6 +50,19 @@ export async function insertContribution(db: D1Database, c: Omit<Contribution, "
     .bind(c.id, c.target, c.kind, c.channel, c.author, c.parent, c.body, c.doc_version, c.sha, today()).run();
 }
 
+/** An item a person approved: shown at once, from the editor, never from a visitor (migrations/0002_items.sql). */
+export async function insertItem(db: D1Database, i: { id: string; target: string; body: string; context: string | null;
+                                                       basis: string | null; actor: string }): Promise<void> {
+  await ensureTarget(db, i.target);
+  await db.batch([
+    db.prepare(`INSERT INTO contributions (id, target, kind, channel, author, body, reason, evidence, status, status_reason, day)
+                VALUES (?, ?, 'item', 'editor', 'atlas', ?, ?, ?, 'visible', 'approved', ?)`)
+      .bind(i.id, i.target, i.body, i.context, i.basis, today()),
+    db.prepare("INSERT INTO moderation_log (contribution, action, rule, actor, day) VALUES (?, 'visible', 'item-approved', ?, ?)")
+      .bind(i.id, i.actor, today()),
+  ]);
+}
+
 export async function getContribution(db: D1Database, id: string): Promise<Contribution | null> {
   return await db.prepare("SELECT * FROM contributions WHERE id = ?").bind(id).first<Contribution>();
 }
@@ -70,6 +87,7 @@ export function publicView(r: Row) {
   return {
     id: r.id, target: r.target, parent: r.parent, author: r.author, kind: r.kind, channel: r.channel,
     body: r.body, day: r.day, sha: r.sha, doc_version: r.doc_version,
+    ...(r.kind === "item" ? { context: r.reason ?? null, basis: r.evidence ?? null } : {}),
     votes: r.n >= MIN_SHOWN ? { n: r.n, up: r.up, down: r.down, unsure: r.unsure } : null,
   };
 }

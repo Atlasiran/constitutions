@@ -24,6 +24,7 @@ export default defineConfig(async () => {
             RETENTION_DAYS: "30",
             // Keep tests hermetic even when a developer has a local .dev.vars for `npm run dev`.
             DEV_NO_TURNSTILE: "false",
+            HTTPS_ONLY: "true",
           },
         },
       }),

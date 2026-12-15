@@ -14,6 +14,8 @@
 //   GET  /admin/api/queue                pending and held (Authorization: Bearer ADMIN_TOKEN)
 //   GET  /admin/api/visible              the latest visible contributions, to take one down
 //   POST /admin/api/decide               {id, action: "approve" | "reject", reason, moderator}
+//   POST /admin/api/item                 {target, body, context?, basis?, moderator}: an item a person approved
+//                                        (shown at once; people vote on it and comment on it as replies)
 //
 // There is no export: visible comments are not archived anywhere else (the user's decision, 15 Dec 2026), so
 // withdrawing and the retention purge really remove a text.
@@ -188,11 +190,27 @@ async function admin(request: Request, env: Env, path: string): Promise<Response
     await store.setStatus(env.DB, id, action === "approve" ? "visible" : "rejected", reason || null, moderator);
     return json({ id, status: action === "approve" ? "visible" : "rejected" });
   }
+  if (request.method === "POST" && path === "/admin/api/item") {
+    const b = await readBody(request);
+    const text = (k: string, max: number) => (typeof b?.[k] === "string" ? (b[k] as string).trim() : "").slice(0, max);
+    const target = String(b?.target ?? ""), body = typeof b?.body === "string" ? b.body.trim() : "";
+    const moderator = text("moderator", 40);
+    if (!realTarget(target) || body.length < 2 || body.length > 300 || !moderator) return json({ error: "bad_request" }, 400);
+    const id = store.newId();
+    await store.insertItem(env.DB, { id, target, body, context: text("context", 400) || null, basis: text("basis", 200) || null, actor: moderator });
+    return json({ id, status: "visible" }, 201);
+  }
   return json({ error: "not_found" }, 404);
 }
 
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+  // https only: a token typed on an http:// address would travel in clear. `wrangler dev` presents requests under the
+  // route's host name, so local development turns this off in .dev.vars (HTTPS_ONLY=false)
+  if (url.protocol === "http:" && env.HTTPS_ONLY !== "false") {
+    url.protocol = "https:";
+    return Response.redirect(url.toString(), 301);
+  }
   const path = url.pathname;
   if (path.startsWith("/admin/api/")) return admin(request, env, path);
   if (request.method === "GET" && (path === "/admin" || path === "/admin/")) return adminPage();
@@ -204,7 +222,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (path === "/api/config") return json({ turnstile: env.TURNSTILE_SITE_KEY || null, max: MAX_BODY }, 200, origin, "public, max-age=300");
     if (path === "/api/comments") {
       const target = url.searchParams.get("target") ?? "";
-      if (!TARGET.test(target)) return json({ error: "bad_request" }, 400, origin);
+      if (!realTarget(target)) return json({ error: "bad_request" }, 400, origin);
       return json({ target, items: await store.visibleFor(env.DB, target) }, 200, origin, "public, max-age=30");
     }
     if (path === "/api/counts") {

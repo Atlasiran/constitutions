@@ -22,7 +22,8 @@ npm run typecheck
 ```
 
 Local run: put test-only values in `core/.dev.vars` (gitignored): `AUTHOR_SECRET`, `LIMIT_SECRET` (64 hex each),
-`ADMIN_TOKEN`, `DEV_NO_TURNSTILE=true`, `ALLOWED_ORIGINS=<the page's origin>`, optionally `AUTO_PUBLISH=true`. Then
+`ADMIN_TOKEN`, `DEV_NO_TURNSTILE=true`, `HTTPS_ONLY=false` (otherwise plain http is redirected to the live https
+address), `ALLOWED_ORIGINS=<the page's origin>`, optionally `AUTO_PUBLISH=true`. Then
 `npm run db:migrate:local` and `npx wrangler dev --test-scheduled`; `GET /__scheduled` runs the screening. Mount the
 site with `participation: "<the worker's URL>"` to see comments in the Read tab.
 

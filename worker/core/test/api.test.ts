@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { network, realTarget } from "../src/api";
 import { admin, call, fakeTurnstile, get, IP, limiter, post, principalOf, screen, testEnv } from "./helpers";
+import worker from "../src/index";
 
 let fetchSpy: ReturnType<typeof fakeTurnstile>;
 beforeEach(() => { fetchSpy = fakeTurnstile(); });
@@ -183,6 +184,53 @@ describe("the moderator's page", () => {
     expect((await get(env, "/api/comments?target=naoruz-usi-2026:3")).json.items).toEqual([]);
     const mine = (await post(env, "/api/mine", { principal: await principalOf("v1") })).json.items[0];
     expect(mine).toMatchObject({ status: "rejected", status_reason: "harassment" });
+  });
+});
+
+describe("items (the question pilot)", () => {
+  const item = { target: "naoruz-usi-2026", body: "ایران هرگز سلاح هسته‌ای نسازد.", context: "اصل ۹۹ تنها از انرژی هسته‌ای می‌گوید.", basis: "سلاح هسته‌ای", moderator: "editor" };
+
+  it("only a person with the token adds one; it is shown at once with its context and basis", async () => {
+    const env = testEnv();
+    expect((await admin(env, "POST", "/admin/api/item", item, "wrong")).status).toBe(403);
+    expect((await post(env, "/admin/api/item", item)).status).toBe(403);
+    expect((await admin(env, "POST", "/admin/api/item", { ...item, target: "no-such-document" })).status).toBe(400);
+    expect((await admin(env, "POST", "/admin/api/item", { ...item, moderator: "" })).status).toBe(400);
+    const r = await admin(env, "POST", "/admin/api/item", item);
+    expect(r.status).toBe(201);
+    const items = (await get(env, "/api/comments?target=naoruz-usi-2026")).json.items;
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: r.json.id, kind: "item", channel: "editor", author: "atlas", body: item.body, context: item.context, basis: item.basis, votes: null });
+    const log = await env.DB.prepare("SELECT action, rule, actor FROM moderation_log WHERE contribution = ?").bind(r.json.id).all<any>();
+    expect(log.results).toEqual([{ action: "visible", rule: "item-approved", actor: "editor" }]);
+  });
+
+  it("takes votes, and comments as replies that wait for the moderator", async () => {
+    const env = testEnv();
+    const it_ = (await admin(env, "POST", "/admin/api/item", item)).json;
+    const me = await principalOf("item-voter");
+    expect((await post(env, "/api/vote", { id: it_.id, value: 0, principal: me, turnstile: "good" })).json).toEqual({ id: it_.id, mine: 0, votes: null });
+    const reply = await post(env, "/api/comments", comment("naoruz-usi-2026", me, "مخالفم، چون بازدارندگی لازم است", { parent: it_.id }));
+    expect(reply.status).toBe(202);
+    await screen(env);
+    const q = (await admin(env, "GET", "/admin/api/queue")).json.items;
+    expect(q.find((x: any) => x.id === reply.json.id)).toMatchObject({ status: "held", parent: it_.id });
+    // a comment carries no context or basis, even if sent
+    expect((await get(env, "/api/comments?target=naoruz-usi-2026")).json.items.filter((x: any) => x.kind !== "item")).toEqual([]);
+  });
+});
+
+describe("https", () => {
+  it("sends plain http to https, and tells browsers to stay there", async () => {
+    const res = await worker.fetch!(new Request("http://api.example/admin?x=1") as any, testEnv());
+    expect(res.status).toBe(301);
+    expect(res.headers.get("Location")).toBe("https://api.example/admin?x=1");
+    expect((await get(testEnv(), "/api/config")).headers.get("Strict-Transport-Security")).toMatch(/max-age=\d+/);
+    expect((await call(testEnv(), "GET", "/admin")).headers.get("Strict-Transport-Security")).toMatch(/max-age=\d+/);
+  });
+
+  it("refuses to list comments on a target outside the catalogue", async () => {
+    expect((await get(testEnv(), "/api/comments?target=no-such-document:1")).status).toBe(400);
   });
 });
 
