@@ -36,9 +36,10 @@ shows the queue and the visible comments; a comment is shown, or turned down wit
 (`REJECT_REASONS`), which the writer sees in «نظرهای من». Underneath: `GET /admin/api/queue`, `GET /admin/api/visible`
 and `POST /admin/api/decide` `{id, action: "approve"|"reject", reason, moderator}` with `Authorization: Bearer`.
 
-No archive (the user's decision, 15 Dec 2026): visible comments exist only in D1, so withdrawing and the purge
-really remove a text. D1 keeps about seven days of restorable history (Time Travel) that cannot be turned off; the
-privacy note under every thread says so.
+No archive (the user's decision, 15 Dec 2026): visible comments exist only in D1, so no copy outside it keeps a
+withdrawn or purged text. D1 keeps about 30 days of restorable history (Time Travel; this account is on the paid plan,
+checked 15 Dec 2026) that cannot be turned off, so a purged text stays recoverable for about 30 days after the purge;
+the privacy note under every thread says so.
 
 Targets: a comment goes only to a document of the catalogue or one of its articles. `python3
 pipeline/worker_targets.py` writes `src/targets.json` from the site data; run it and redeploy whenever the articles

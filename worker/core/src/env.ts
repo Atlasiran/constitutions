@@ -4,7 +4,10 @@ export interface RateLimit {
 
 export interface Env {
   DB: D1Database;
+  /** Per person: the network and the browser's principal. */
   POST_LIMITER: RateLimit;
+  /** Per network, higher: one carrier address can hold many people. */
+  NET_LIMITER: RateLimit;
   /** 64+ hex: author and voter keys. */
   AUTHOR_SECRET: string;
   /** 64+ hex: the rate limiter's daily key for an address. */

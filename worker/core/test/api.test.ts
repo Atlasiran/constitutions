@@ -78,6 +78,11 @@ describe("posting a comment", () => {
     const slow = testEnv({ POST_LIMITER: limiter(1) });
     expect((await post(slow, "/api/comments", ok)).status).toBe(202);
     expect((await post(slow, "/api/comments", { ...ok, body: "نظر دوم" })).status).toBe(429);
+    // another person on the same address (a carrier's CGNAT) has their own limit; the network has a higher one
+    expect((await post(slow, "/api/comments", { ...ok, principal: await principalOf("b4-neighbour"), body: "نظر همسایه" })).status).toBe(202);
+    const busy = testEnv({ NET_LIMITER: limiter(1) });
+    expect((await post(busy, "/api/comments", ok)).status).toBe(202);
+    expect((await post(busy, "/api/comments", { ...ok, principal: await principalOf("b4-neighbour"), body: "نظر همسایه" })).status).toBe(429);
   });
 });
 

@@ -20,7 +20,7 @@ export function limiter(limit = 1000) {
 }
 
 export function testEnv(overrides: Partial<Env> = {}): Env {
-  return { ...(baseEnv as unknown as Env), POST_LIMITER: limiter(), ...overrides };
+  return { ...(baseEnv as unknown as Env), POST_LIMITER: limiter(), NET_LIMITER: limiter(), ...overrides };
 }
 
 /** Turnstile's siteverify answers yes for "good" (solved on the site) and for "elsewhere" (solved on another

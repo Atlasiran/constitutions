@@ -24,11 +24,18 @@ database_name = "constitutions-participation"
 database_id = "675d4296-c66f-46dc-9142-4ac45659e305"
 migrations_dir = "migrations"
 
-# Posting and voting: 6 requests per visitor key per minute
+# Posting, voting, one's own list and withdrawing, two limits a minute: 10 per person (their network and browser key)
+# and 120 per network (an IPv4 address or an IPv6 /64), so many people behind one carrier address (CGNAT, common on
+# Iran's mobile networks) don't block each other
 [[ratelimits]]
 name = "POST_LIMITER"
 namespace_id = "2101"
-simple = { limit = 6, period = 60 }
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "NET_LIMITER"
+namespace_id = "2102"
+simple = { limit = 120, period = 60 }
 
 # Screening of the queue and the retention purge
 [triggers]

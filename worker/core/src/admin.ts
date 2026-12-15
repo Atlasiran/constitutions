@@ -104,7 +104,7 @@ async function decide(c,action,reason,box){
 $("login").onsubmit=e=>{e.preventDefault();token=$("token").value.trim();keep.set("t",token,true);keep.set("who",$("who").value.trim());
   $("token").value="";show();load()};
 $("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;
-  if(b.id==="out"){token="";keep.drop("t");show();say("");return}
+  if(b.id==="out"){token="";keep.drop("t");try{localStorage.removeItem("who")}catch(e){}show();say("");return}
   tab=b.dataset.tab;document.querySelectorAll("#tabs [data-tab]").forEach(x=>x.classList.toggle("on",x===b));load()};
 show();if(token&&keep.get("who"))load();
 `;

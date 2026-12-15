@@ -55,8 +55,14 @@ export function network(address: string | null): string | null {
   return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 
-const visitor = (env: Env, request: Request) =>
-  limitKey(env.LIMIT_SECRET, store.today(), network(request.headers.get("CF-Connecting-IP")));
+/** Both limits for one request: the person's (network and principal) and the network's. Keys are daily HMACs. */
+async function limited(env: Env, request: Request, p: Principal): Promise<boolean> {
+  const net = network(request.headers.get("CF-Connecting-IP")) ?? "unknown";
+  const day = store.today();
+  const [person, whole] = await Promise.all([limitKey(env.LIMIT_SECRET, day, `${net}|${p}`), limitKey(env.LIMIT_SECRET, day, `net|${net}`)]);
+  const [a, b] = await Promise.all([env.POST_LIMITER.limit({ key: person }), env.NET_LIMITER.limit({ key: whole })]);
+  return !(a.success && b.success);
+}
 
 /** Hostnames the Turnstile answer may come from: those of the site's origins. */
 const hostnames = (env: Env) =>
@@ -77,14 +83,13 @@ async function readBody(request: Request): Promise<Body | null> {
   }
 }
 
-/** Turnstile, then the rate limit; both fail closed. */
-async function gate(request: Request, env: Env, body: Body): Promise<string | null> {
+/** Turnstile, then the rate limits; both fail closed. */
+async function gate(request: Request, env: Env, body: Body, p: Principal): Promise<string | null> {
   if (env.DEV_NO_TURNSTILE !== "true") {
     if (!env.TURNSTILE_SECRET) return "turnstile_unconfigured";
     if (!(await verifyTurnstile(env.TURNSTILE_SECRET, body.turnstile, hostnames(env)))) return "turnstile_failed";
   }
-  const { success } = await env.POST_LIMITER.limit({ key: await visitor(env, request) });
-  return success ? null : "rate_limited";
+  return (await limited(env, request, p)) ? "rate_limited" : null;
 }
 
 async function postComment(request: Request, env: Env, origin: string): Promise<Response> {
@@ -102,7 +107,7 @@ async function postComment(request: Request, env: Env, origin: string): Promise<
   // Before Turnstile, so the writer can decide without spending a challenge
   const found = warnings(text);
   if (found.length && b.confirm !== true) return json({ error: "confirm", warnings: found }, 422, origin);
-  const refused = await gate(request, env, b);
+  const refused = await gate(request, env, b, p);
   if (refused) return json({ error: refused }, refused === "rate_limited" ? 429 : 403, origin);
   if (parent) {
     const up = await store.getContribution(env.DB, parent);
@@ -120,7 +125,7 @@ async function postVote(request: Request, env: Env, origin: string): Promise<Res
   const id = String(b?.id ?? "");
   const value = b?.value;
   if (!b || !p || !ID.test(id) || (value !== 1 && value !== -1 && value !== 0)) return json({ error: "bad_request" }, 400, origin);
-  const refused = await gate(request, env, b);
+  const refused = await gate(request, env, b, p);
   if (refused) return json({ error: refused }, refused === "rate_limited" ? 429 : 403, origin);
   const c = await store.getContribution(env.DB, id);
   if (!c || c.status !== "visible") return json({ error: "not_found" }, 404, origin);
@@ -143,7 +148,7 @@ async function postMine(request: Request, env: Env, origin: string): Promise<Res
   const b = await readBody(request);
   const p = webPrincipal(b?.principal);
   if (!p) return json({ error: "bad_request" }, 400, origin);
-  if (!(await env.POST_LIMITER.limit({ key: await visitor(env, request) })).success) return json({ error: "rate_limited" }, 429, origin);
+  if (await limited(env, request, p)) return json({ error: "rate_limited" }, 429, origin);
   const items = (await mine(env, p)).map((c) => ({
     id: c.id, target: c.target, parent: c.parent, body: c.body, day: c.day, status: c.status, status_reason: c.status_reason, author: c.author,
   }));
@@ -155,7 +160,7 @@ async function postWithdraw(request: Request, env: Env, origin: string): Promise
   const p = webPrincipal(b?.principal);
   const id = String(b?.id ?? "");
   if (!p || !ID.test(id)) return json({ error: "bad_request" }, 400, origin);
-  if (!(await env.POST_LIMITER.limit({ key: await visitor(env, request) })).success) return json({ error: "rate_limited" }, 429, origin);
+  if (await limited(env, request, p)) return json({ error: "rate_limited" }, 429, origin);
   const c = await store.getContribution(env.DB, id);
   if (!c || c.channel !== "web" || c.author !== await authorKey(await secretKey(env.AUTHOR_SECRET), c.target, p)) {
     return json({ error: "not_found" }, 404, origin);
