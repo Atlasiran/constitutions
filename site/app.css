@@ -320,5 +320,9 @@
 .qa-root .cm-share{font-size:12px;color:var(--ink-3);margin-block:6px}
 .qa-root .cm-share a{color:inherit}
 .qa-root .cm-mine{margin-block:12px 0;font-size:13px}
+.qa-root .cm-rules{margin-block:8px 0;font-size:12px;color:var(--ink-3)}
+.qa-root .cm-rules summary{cursor:pointer;color:var(--accent)}
+.qa-root .cm-rules h4{margin:10px 0 4px;font-size:12px;color:var(--ink-2)}
+.qa-root .cm-rules p{margin:0 0 6px}
 .qa-root .cm-mine summary{cursor:pointer;color:var(--accent)}
 .qa-root .cm-mrow{border-block-end:1px solid var(--line-2);padding-block:8px}

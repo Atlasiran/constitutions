@@ -38,6 +38,17 @@ const T={
    cmstatus:{pending:"waiting to be read",held:"waiting for a moderator",visible:"shown",rejected:"not shown",withdrawn:"withdrawn"},
    cmshare:"Share this article",cmrate:"Too many requests; try again in a minute.",cmlen:"2 to 2,000 characters.",
    cmtsfail:"The check that you are a person did not pass; try again.",
+   cmvoted:"Your vote is in. Totals are shown from five votes.",
+   cmreason:{"personal-data":"personal data",violence:"a threat or a call to violence",hate:"hate against a group",harassment:"harassment of a person",spam:"spam or advertising","off-topic":"not about this article",duplicate:"a duplicate"},
+   cmrules:"Rules and privacy",
+   cmrulestext:[["Rules",["A person reads every comment before it is shown. The moderator is Maz, co-designer of Hamnevis.",
+       "A comment is not shown, or is taken down later, only for one of these reasons: personal data (a phone, card or ID number, an address, an email, or anything that identifies a private person); a threat or a call to violence; hate against a group (for its ethnicity, religion, language, gender, sexual orientation or belief); harassment of a person; spam or advertising; not about this article; a duplicate. Disagreeing with a draft, with its authors or with Atlas is not a reason. You see the reason under “My comments”.",
+       "Votes count browsers, not people: anyone can vote again from another browser. Totals are shown from five votes. Atlas adopts nothing: comments and votes are feedback for the people drafting, never a decision."]],
+     ["Privacy",["Kept: your text, the article it is about, the day (never the time of day), a pseudonym that differs on each article, and your votes under a key that differs on each comment. Not kept: your name, email, account, IP address or time of day.",
+       "Your key lives in this browser only. Anyone with access to this browser can see and withdraw your comments. If you clear its data, the key is gone, and no one, us included, can link you to your comments again.",
+       "You can withdraw a comment at any time under “My comments”. The texts of withdrawn and rejected comments are deleted after 30 days. The database runs on Cloudflare, which keeps a restore history of about seven days that we cannot turn off: within that window, someone with access to the account could bring back a deleted text, or tell roughly when a comment was posted. Comments are not archived anywhere else.",
+       "Your IP address reaches Cloudflare, which runs this service and the check that you are a person (Turnstile), as it reaches any website. We use it only to limit requests, as a keyed hash (HMAC) that changes every day, and never store it.",
+       "Questions or a removal request: hi@atlasiran.org"]]],
    ed:"Edition to edition",edsub:"Some drafts were revised and republished. Pick two editions of one draft: articles are matched across them, and each changed article shows what was removed (red) and added (green).",
    edpick:"Draft",edfrom:"Earlier",edto:"Later",
    edsum:(m,s,a,d)=>m+" articles in both, "+s+" of them unchanged · "+a+" added · "+d+" dropped",
@@ -174,6 +185,17 @@ const T={
    cmstatus:{pending:"در انتظار خواندن",held:"در انتظار بازبین",visible:"نمایش داده شده",rejected:"نمایش داده نشده",withdrawn:"پس گرفته شده"},
    cmshare:"هم‌رسانی این اصل",cmrate:"درخواست‌ها زیاد است؛ یک دقیقه‌ی دیگر دوباره بکوشید.",cmlen:"دو تا ۲٬۰۰۰ نویسه.",
    cmtsfail:"آزمون انسان‌بودن پذیرفته نشد؛ دوباره بکوشید.",
+   cmvoted:"رای شما ثبت شد. شمار رای‌ها از پنج رای به بعد نشان داده می‌شود.",
+   cmreason:{"personal-data":"داده‌ی شخصی",violence:"تهدید یا فراخوان به خشونت",hate:"نفرت‌پراکنی علیه یک گروه",harassment:"آزار یک شخص",spam:"هرزنامه یا تبلیغ","off-topic":"بی‌ربط به این اصل",duplicate:"تکراری"},
+   cmrules:"قواعد و حریم خصوصی",
+   cmrulestext:[["قواعد",["هر نظر را پیش از نمایش یک نفر می‌خواند. بازبین Maz است، هم‌طراح هم‌نویس.",
+       "نظری نمایش داده نمی‌شود، یا بعدن برداشته می‌شود، تنها به یکی از این دلیل‌ها: داده‌ی شخصی (شماره‌ی تلفن، کارت یا شناسایی، نشانی، ایمیل، یا هر چیزی که شخصی غیرعمومی را می‌شناساند)؛ تهدید یا فراخوان به خشونت؛ نفرت‌پراکنی علیه یک گروه (به‌خاطر قومیت، دین، زبان، جنسیت، گرایش جنسی یا باور)؛ آزار یک شخص؛ هرزنامه یا تبلیغ؛ بی‌ربط به این اصل؛ تکراری. مخالفت با یک پیش‌نویس، با نویسندگانش یا با اطلس دلیل رد نیست. دلیل را در «نظرهای من» می‌بینید.",
+       "رای‌ها مرورگرها را می‌شمارند، نه آدم‌ها را: هرکس می‌تواند از مرورگری دیگر دوباره رای بدهد. شمار رای‌ها از پنج رای به بعد نشان داده می‌شود. اطلس چیزی را تصویب نمی‌کند: نظرها و رای‌ها بازخوردی است برای نویسندگان پیش‌نویس‌ها، نه تصمیم."]],
+     ["حریم خصوصی",["آن‌چه نگه داشته می‌شود: متن شما، اصلی که درباره‌اش نوشته‌اید، روز (هرگز ساعت)، نام مستعاری که در هر اصل فرق می‌کند، و رای‌های شما با کلیدی که در هر نظر فرق می‌کند. آن‌چه نگه داشته نمی‌شود: نام، ایمیل، حساب کاربری، نشانی IP و ساعت.",
+       "کلید شما تنها در همین مرورگر است. هرکس به این مرورگر دسترسی دارد می‌تواند نظرهای شما را ببیند و پس بگیرد. اگر داده‌های مرورگر را پاک کنید کلید از میان می‌رود، و هیچ‌کس، از جمله ما، دیگر نمی‌تواند شما را به نظرهایتان پیوند دهد.",
+       "هر نظر را هر وقت بخواهید در «نظرهای من» پس بگیرید. متن نظرهای پس‌گرفته و ردشده پس از ۳۰ روز پاک می‌شود. پایگاه داده روی Cloudflare است، که تاریخچه‌ای حدودن هفت‌روزه برای بازگردانی نگه می‌دارد و ما نمی‌توانیم آن را خاموش کنیم: در این بازه، کسی که به حساب دسترسی دارد می‌تواند متنی پاک‌شده را بازگرداند، یا تخمین بزند که نظری کی فرستاده شده است. نظرها جای دیگری بایگانی نمی‌شوند.",
+       "نشانی IP شما، مثل هر وبگاه دیگری، به Cloudflare می‌رسد که این سرویس و آزمون انسان‌بودن (Turnstile) را اجرا می‌کند. ما آن را تنها برای محدودکردن شمار درخواست‌ها به کار می‌بریم، به‌صورت درهم‌سازی کلیددار (HMAC) که هر روز عوض می‌شود، و هرگز ذخیره‌اش نمی‌کنیم.",
+       "پرسش یا درخواست حذف: hi@atlasiran.org"]]],
    ed:"ویرایش به ویرایش",edsub:"برخی پیش‌نویس‌ها بازنگری و دوباره منتشر شده‌اند. دو ویرایش از یک پیش‌نویس را برگزینید: اصول دو متن با هم جفت می‌شوند و در هر اصل تغییرکرده، آن‌چه حذف شده سرخ و آن‌چه افزوده شده سبز است.",
    edpick:"پیش‌نویس",edfrom:"ویرایش پیشین",edto:"ویرایش پسین",
    edsum:(m,s,a,d)=>[m+" اصل در هر دو، "+s+" تا بی‌تغییر",a+" افزوده",d+" حذف‌شده"].map(x=>x.replace(/\d+/g,n=>Number(n).toLocaleString("fa-IR"))).join(" · "),
@@ -721,7 +743,8 @@ export function mount(root, opts={}){
     return {status:r.status,json:j};
   }
   const config=()=>CFG?Promise.resolve(CFG):api("/api/config").then(r=>CFG=r.json||{}).catch(()=>CFG={});
-  // the browser's key: a random secret kept here. The API sees only its SHA-256 and keeps a different key per article.
+  // the browser's key: a random secret kept here. The API gets its SHA-256 and keeps a different key per article in the
+  // record; the SHA-256 is itself the credential for «نظرهای من» and withdrawing, so hashing hides the secret, not the person.
   async function principal(){
     let s=null;try{s=localStorage.getItem("qa-key")}catch(e){}
     if(!s||!/^[0-9a-f]{64}$/.test(s)){s=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
@@ -787,7 +810,7 @@ export function mount(root, opts={}){
       it.querySelectorAll("[data-vote]").forEach(b=>b.onclick=async()=>{
         const out=it.querySelector(".cm-t");it.querySelectorAll("[data-vote]").forEach(x=>x.disabled=true);
         try{const r=await api("/api/vote",{id:c.id,value:+b.dataset.vote,principal:await principal(),turnstile:await challenge(it)});
-          out.textContent=r.status===200?t("cmvotes")(r.json.votes):errText(r.json&&r.json.error);
+          out.textContent=r.status===200?(r.json.votes?t("cmvotes")(r.json.votes):t("cmvoted")):errText(r.json&&r.json.error);
           if(r.status===200)it.querySelectorAll("[data-vote]").forEach(x=>x.classList.toggle("on",x===b))}
         catch(err){out.textContent=errText(err&&err.message)}
         it.querySelectorAll("[data-vote]").forEach(x=>x.disabled=false)});
@@ -800,7 +823,13 @@ export function mount(root, opts={}){
     const share=el("div","cm-share",`${esc(t("cmshare"))}: `+[["X","https://x.com/intent/post?text="+encodeURIComponent(txt)+"&url="+encodeURIComponent(link)],
       ["Telegram","https://t.me/share/url?url="+encodeURIComponent(link)+"&text="+encodeURIComponent(txt)],
       ["WhatsApp","https://wa.me/?text="+encodeURIComponent(txt+" "+link)]].map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${n}</a>`).join(" · "));
-    box.append(list,composer(a,d,null),share,el("div","note",esc(t("cmnote"))));
+    box.append(list,composer(a,d,null),share,el("div","note",esc(t("cmnote"))),rules());
+  }
+  // the moderation policy and the privacy note (plan 9.5), under every thread
+  function rules(){
+    const w=el("details","cm-rules");w.append(el("summary",null,esc(t("cmrules"))));
+    t("cmrulestext").forEach(([h,ps])=>{w.append(el("h4",null,esc(h)));ps.forEach(x=>w.append(el("p",null,esc(x))))});
+    return w;
   }
   function minePanel(){
     const w=el("details","cm-mine");w.append(el("summary",null,esc(t("cmmine"))));
@@ -809,7 +838,8 @@ export function mount(root, opts={}){
       try{const r=await api("/api/mine",{principal:await principal()});if(r.status!==200)throw r.json&&r.json.error;
         body.innerHTML="";if(!r.json.items.length){body.append(el("div","sub",esc(t("cmminenone"))));return}
         r.json.items.forEach(c=>{const row=el("div","cm-mrow");
-          row.innerHTML=`<a href="#read=${esc(c.target)}">${esc(c.target)}</a> · <span class="sub">${esc(dayf(c.day))} · ${esc(t("cmstatus")[c.status]||c.status)}</span>
+          const why=c.status==="rejected"&&t("cmreason")[c.status_reason]?" ("+t("cmreason")[c.status_reason]+")":"";
+          row.innerHTML=`<a href="#read=${esc(c.target)}">${esc(c.target)}</a> · <span class="sub">${esc(dayf(c.day))} · ${esc((t("cmstatus")[c.status]||c.status)+why)}</span>
             <div class="cm-b" dir="auto">${esc(c.body)}</div>${c.status!=="withdrawn"?`<button type="button" class="ghost">${esc(t("cmwithdraw"))}</button>`:""}`;
           const b=row.querySelector("button");
           if(b)b.onclick=async()=>{b.disabled=true;const x=await api("/api/withdraw",{principal:await principal(),id:c.id}).catch(()=>null);
