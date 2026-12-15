@@ -23,14 +23,17 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
   return { ...(baseEnv as unknown as Env), POST_LIMITER: limiter(), ...overrides };
 }
 
-/** Turnstile's siteverify answers `ok` for the token "good" and no for anything else; every other fetch fails. */
+/** Turnstile's siteverify answers yes for "good" (solved on the site) and for "elsewhere" (solved on another
+ * hostname), no for anything else; every other fetch fails. */
 export function fakeTurnstile() {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url === "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
       const form = init?.body as FormData;
       if (form.get("remoteip") !== null) throw new Error("the address must not be sent to Turnstile");
-      return new Response(JSON.stringify({ success: form.get("response") === "good" }));
+      const token = form.get("response");
+      return new Response(JSON.stringify({ success: token === "good" || token === "elsewhere",
+                                           hostname: token === "elsewhere" ? "evil.example" : "atlasiran.org" }));
     }
     throw new Error(`unexpected fetch: ${url}`);
   });
@@ -49,7 +52,8 @@ export async function call(env: Env, method: string, path: string, body?: unknow
   }
   const res = await worker.fetch!(new Request(`https://api.example${path}`, init) as any, env);
   const text = await res.text();
-  return { status: res.status, headers: res.headers, json: text ? JSON.parse(text) : null };
+  const isJson = (res.headers.get("Content-Type") ?? "").includes("json");
+  return { status: res.status, headers: res.headers, json: text && isJson ? JSON.parse(text) : null, text };
 }
 
 export const post = (env: Env, path: string, body: unknown, origin = ORIGIN) => call(env, "POST", path, body, { Origin: origin });

@@ -5,18 +5,25 @@
 //   GET  /api/config                     Turnstile site key and limits
 //   GET  /api/comments?target=<id>       visible contributions on a document ("<uid>") or an article ("<uid>:<k>")
 //   GET  /api/counts?doc=<uid>           visible contributions per target of one document
-//   GET  /api/export                     every visible contribution (the daily archive, 9.4)
 //   POST /api/comments                   {target, body, principal, turnstile, parent?, sha?, doc_version?, confirm?}
-//   POST /api/vote                       {id, value: 1 | -1 | 0, principal, turnstile}; the tally goes back to the voter
+//   POST /api/vote                       {id, value: 1 | -1 | 0, principal, turnstile}; the voter gets back their own
+//                                        vote, and the tally only from MIN_SHOWN votes, like everyone else
 //   POST /api/mine                       {principal}: one's own contributions, in any state
 //   POST /api/withdraw                   {principal, id}
+//   GET  /admin                          the moderator's page (admin.ts); it holds no secret, the token is typed in
 //   GET  /admin/api/queue                pending and held (Authorization: Bearer ADMIN_TOKEN)
+//   GET  /admin/api/visible              the latest visible contributions, to take one down
 //   POST /admin/api/decide               {id, action: "approve" | "reject", reason, moderator}
+//
+// There is no export: visible comments are not archived anywhere else (the user's decision, 15 Dec 2026), so
+// withdrawing and the retention purge really remove a text.
 
+import { ADMIN_JS, adminPage, REJECT_REASONS } from "./admin";
 import type { Env } from "./env";
 import { allowedOrigin, json, preflight, sameSecret } from "./http";
 import { authorKey, limitKey, secretKey, voterKey, webPrincipal, type Principal } from "./keys";
 import * as store from "./store";
+import TARGETS from "./targets.json";
 import { warnings } from "./textcheck";
 import { verifyTurnstile } from "./turnstile";
 
@@ -26,6 +33,34 @@ const TARGET = /^[a-z0-9][a-z0-9-]{1,80}(?::[1-9][0-9]{0,3})?$/;
 const DOC = /^[a-z0-9][a-z0-9-]{1,80}$/;
 const SHA = /^[0-9a-f]{16}$/;
 const ID = /^[0-9a-f]{16}$/;
+const VERSION = /^[0-9]{1,4}(?:\.[0-9]{1,4}){0,3}$/;
+const ARTICLES = TARGETS as Record<string, number>;
+
+/** A document of the catalogue, or one of its articles (pipeline/worker_targets.py writes the list). */
+export function realTarget(target: string): boolean {
+  if (!TARGET.test(target)) return false;
+  const [doc, k] = target.split(":");
+  if (!Object.hasOwn(ARTICLES, doc)) return false;
+  return k === undefined || Number(k) <= ARTICLES[doc];
+}
+
+/** The rate limit's unit: an IPv4 address, or the /64 network of an IPv6 address (one line gets a whole /64). */
+export function network(address: string | null): string | null {
+  if (!address || !address.includes(":")) return address;
+  if (address.includes(".")) return address.slice(address.lastIndexOf(":") + 1); // IPv4-mapped
+  const [head, tail] = address.toLowerCase().split("::");
+  const h = head ? head.split(":") : [];
+  const t = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t];
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+const visitor = (env: Env, request: Request) =>
+  limitKey(env.LIMIT_SECRET, store.today(), network(request.headers.get("CF-Connecting-IP")));
+
+/** Hostnames the Turnstile answer may come from: those of the site's origins. */
+const hostnames = (env: Env) =>
+  env.ALLOWED_ORIGINS.split(",").map((o) => { try { return new URL(o.trim()).hostname; } catch { return ""; } }).filter(Boolean);
 
 type Body = Record<string, unknown>;
 
@@ -46,10 +81,9 @@ async function readBody(request: Request): Promise<Body | null> {
 async function gate(request: Request, env: Env, body: Body): Promise<string | null> {
   if (env.DEV_NO_TURNSTILE !== "true") {
     if (!env.TURNSTILE_SECRET) return "turnstile_unconfigured";
-    if (!(await verifyTurnstile(env.TURNSTILE_SECRET, body.turnstile))) return "turnstile_failed";
+    if (!(await verifyTurnstile(env.TURNSTILE_SECRET, body.turnstile, hostnames(env)))) return "turnstile_failed";
   }
-  const key = await limitKey(env.LIMIT_SECRET, store.today(), request.headers.get("CF-Connecting-IP"));
-  const { success } = await env.POST_LIMITER.limit({ key });
+  const { success } = await env.POST_LIMITER.limit({ key: await visitor(env, request) });
   return success ? null : "rate_limited";
 }
 
@@ -59,10 +93,10 @@ async function postComment(request: Request, env: Env, origin: string): Promise<
   const target = String(b.target ?? "");
   const text = typeof b.body === "string" ? b.body.trim() : "";
   const p = webPrincipal(b.principal);
-  if (!TARGET.test(target) || !p) return json({ error: "bad_request" }, 400, origin);
+  if (!realTarget(target) || !p) return json({ error: "bad_request" }, 400, origin);
   if (text.length < 2 || text.length > MAX_BODY) return json({ error: "length", max: MAX_BODY }, 400, origin);
   const sha = typeof b.sha === "string" && SHA.test(b.sha) ? b.sha : null;
-  const version = typeof b.doc_version === "string" ? b.doc_version.slice(0, 20) : null;
+  const version = typeof b.doc_version === "string" && VERSION.test(b.doc_version) ? b.doc_version : null;
   const parent = b.parent == null ? null : String(b.parent);
   if (parent !== null && !ID.test(parent)) return json({ error: "bad_request" }, 400, origin);
   // Before Turnstile, so the writer can decide without spending a challenge
@@ -91,7 +125,10 @@ async function postVote(request: Request, env: Env, origin: string): Promise<Res
   const c = await store.getContribution(env.DB, id);
   if (!c || c.status !== "visible") return json({ error: "not_found" }, 404, origin);
   await store.vote(env.DB, id, await voterKey(await secretKey(env.AUTHOR_SECRET), id, p), value, "web");
-  return json({ id, votes: await store.tally(env.DB, id) }, 200, origin);
+  // A fresh key is free, so the voter must not learn more than anyone else: a tally under MIN_SHOWN would let
+  // someone watch each new vote arrive
+  const t = await store.tally(env.DB, id);
+  return json({ id, mine: value, votes: t.n >= store.MIN_SHOWN ? t : null }, 200, origin);
 }
 
 /** One's own contributions: the browser's principal gives its key on every target the web has written on. */
@@ -106,8 +143,7 @@ async function postMine(request: Request, env: Env, origin: string): Promise<Res
   const b = await readBody(request);
   const p = webPrincipal(b?.principal);
   if (!p) return json({ error: "bad_request" }, 400, origin);
-  const key = await limitKey(env.LIMIT_SECRET, store.today(), request.headers.get("CF-Connecting-IP"));
-  if (!(await env.POST_LIMITER.limit({ key })).success) return json({ error: "rate_limited" }, 429, origin);
+  if (!(await env.POST_LIMITER.limit({ key: await visitor(env, request) })).success) return json({ error: "rate_limited" }, 429, origin);
   const items = (await mine(env, p)).map((c) => ({
     id: c.id, target: c.target, parent: c.parent, body: c.body, day: c.day, status: c.status, status_reason: c.status_reason, author: c.author,
   }));
@@ -119,6 +155,7 @@ async function postWithdraw(request: Request, env: Env, origin: string): Promise
   const p = webPrincipal(b?.principal);
   const id = String(b?.id ?? "");
   if (!p || !ID.test(id)) return json({ error: "bad_request" }, 400, origin);
+  if (!(await env.POST_LIMITER.limit({ key: await visitor(env, request) })).success) return json({ error: "rate_limited" }, 429, origin);
   const c = await store.getContribution(env.DB, id);
   if (!c || c.channel !== "web" || c.author !== await authorKey(await secretKey(env.AUTHOR_SECRET), c.target, p)) {
     return json({ error: "not_found" }, 404, origin);
@@ -131,6 +168,7 @@ async function admin(request: Request, env: Env, path: string): Promise<Response
   const given = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!env.ADMIN_TOKEN || !given || !(await sameSecret(given, env.ADMIN_TOKEN))) return json({ error: "forbidden" }, 403);
   if (request.method === "GET" && path === "/admin/api/queue") return json({ items: await store.queue(env.DB) });
+  if (request.method === "GET" && path === "/admin/api/visible") return json({ items: await store.visibleRecent(env.DB) });
   if (request.method === "POST" && path === "/admin/api/decide") {
     const b = await readBody(request);
     const id = String(b?.id ?? "");
@@ -138,7 +176,8 @@ async function admin(request: Request, env: Env, path: string): Promise<Response
     const moderator = typeof b?.moderator === "string" ? b.moderator.trim().slice(0, 40) : "";
     const reason = typeof b?.reason === "string" ? b.reason.trim().slice(0, 200) : "";
     if (!ID.test(id) || (action !== "approve" && action !== "reject") || !moderator) return json({ error: "bad_request" }, 400);
-    if (action === "reject" && !reason) return json({ error: "reason_required" }, 400);
+    // one of the policy's reasons, so the writer sees it in their own words in «نظرهای من»
+    if (action === "reject" && !REJECT_REASONS.includes(reason)) return json({ error: "reason_required" }, 400);
     const c = await store.getContribution(env.DB, id);
     if (!c || c.status === "withdrawn") return json({ error: "not_found" }, 404);
     await store.setStatus(env.DB, id, action === "approve" ? "visible" : "rejected", reason || null, moderator);
@@ -151,6 +190,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   if (path.startsWith("/admin/api/")) return admin(request, env, path);
+  if (request.method === "GET" && (path === "/admin" || path === "/admin/")) return adminPage();
+  if (request.method === "GET" && path === "/admin/app.js") return adminPage(ADMIN_JS);
   const origin = allowedOrigin(request, env.ALLOWED_ORIGINS);
   if (request.method === "OPTIONS") return preflight(origin);
   if (request.method === "GET") {
@@ -166,7 +207,6 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       if (!DOC.test(doc)) return json({ error: "bad_request" }, 400, origin);
       return json({ doc, counts: await store.countsFor(env.DB, doc) }, 200, origin, "public, max-age=30");
     }
-    if (path === "/api/export") return json({ day: store.today(), items: await store.visibleAll(env.DB) }, 200, origin, "public, max-age=300");
     return json({ error: "not_found" }, 404, origin);
   }
   if (request.method === "POST") {

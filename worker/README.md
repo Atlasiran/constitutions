@@ -30,17 +30,26 @@ Screening (cron, every 10 minutes): duplicates on the same article are rejected;
 a handle, a link or look-alike letters are held for a moderator; the rest go visible only with `AUTO_PUBLISH=true`,
 otherwise they wait for a moderator too. Rejected and withdrawn texts are emptied after `RETENTION_DAYS`.
 
-Moderation, until the console (10.5): `GET /admin/api/queue` and `POST /admin/api/decide`
-`{id, action: "approve"|"reject", reason, moderator}` with `Authorization: Bearer $ADMIN_TOKEN`.
+Moderation: the moderator's page at `https://api.atlasiran.org/admin` (`src/admin.ts`). The moderator types the
+`ADMIN_TOKEN` and a name or pseudonym (kept in `moderation_log`); the token stays in that browser tab only. The page
+shows the queue and the visible comments; a comment is shown, or turned down with one of the policy's reasons
+(`REJECT_REASONS`), which the writer sees in «نظرهای من». Underneath: `GET /admin/api/queue`, `GET /admin/api/visible`
+and `POST /admin/api/decide` `{id, action: "approve"|"reject", reason, moderator}` with `Authorization: Bearer`.
 
-Archive: `python3 pipeline/export_participation.py <api>` writes `data/participation/visible.json`.
+No archive (the user's decision, 15 Dec 2026): visible comments exist only in D1, so withdrawing and the purge
+really remove a text. D1 keeps about seven days of restorable history (Time Travel) that cannot be turned off; the
+privacy note under every thread says so.
+
+Targets: a comment goes only to a document of the catalogue or one of its articles. `python3
+pipeline/worker_targets.py` writes `src/targets.json` from the site data; run it and redeploy whenever the articles
+change (`tests/test_site_data.py` fails while the two disagree).
 
 **Deployed** (plan 9.6, 2026-12-06): the database, the Turnstile site key and the custom domain are in
 `wrangler.toml`; the four secrets are on the Worker and in the user's login Keychain under
 `atlasiran-participation-core`. `AUTHOR_SECRET` must never change: every pseudonym depends on it. Redeploy with
 `npx wrangler deploy` (ask first). Comments reach the site only when Atlas's `src/routes/constitutions/+page.svelte`
-passes `participation: "https://api.atlasiran.org"`, and that waits for 9.5: the moderation policy and privacy note,
-a named moderator, and a check that Turnstile works from inside Iran.
+passes `participation: "https://api.atlasiran.org"`. The policy and the privacy note are under every thread, and
+the moderator is Maz; before comments go on for everyone, someone inside Iran checks that Turnstile works (plan 9.5).
 
 Files copied from the author's participation prototype say so in their first lines: `keys.ts`, `textcheck.ts`, parts
 of `http.ts`, the test setup and `test/golden-keys.json` from commit `cbec931`; `screen.ts` from uncommitted work in

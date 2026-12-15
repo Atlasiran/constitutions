@@ -81,10 +81,11 @@ export async function visibleFor(db: D1Database, target: string) {
   return results.map(publicView);
 }
 
-export async function visibleAll(db: D1Database) {
-  const { results } = await db.prepare(`SELECT c.*, ${TALLY} FROM contributions c
-                                         WHERE c.status = 'visible' ORDER BY c.target, c.day, c.rowid`).all<Row>();
-  return results.map(publicView);
+/** For the moderator: the latest visible contributions, newest first, to take one down. */
+export async function visibleRecent(db: D1Database, limit = 300): Promise<Contribution[]> {
+  const { results } = await db.prepare(`SELECT * FROM contributions WHERE status = 'visible'
+                                         ORDER BY day DESC, rowid DESC LIMIT ?`).bind(limit).all<Contribution>();
+  return results;
 }
 
 /** Visible contributions per target of one document: the document itself and its articles. */

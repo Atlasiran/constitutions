@@ -55,5 +55,16 @@ class ArticleAnchors(unittest.TestCase):
                 self.assertEqual(ours, [x["sha"] for x in tags["articles"]], tags["uid"])
 
 
+class WorkerTargets(unittest.TestCase):
+    """Plan 9.9: the participation Worker accepts comments only on these documents and articles."""
+
+    def test_worker_targets_match_the_site(self):
+        import sys
+        sys.path.insert(0, R + "/pipeline")
+        from worker_targets import OUT, targets
+        with open(OUT, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), targets(), "run pipeline/worker_targets.py, then redeploy the Worker")
+
+
 if __name__ == "__main__":
     unittest.main()
