@@ -41,6 +41,9 @@ const T={
    cmvoted:"Your vote is in. Totals are shown from five votes.",
    cmreason:{"personal-data":"personal data",violence:"a threat or a call to violence",hate:"hate against a group",harassment:"harassment of a person",spam:"spam or advertising","off-topic":"not about this article",duplicate:"a duplicate"},
    cmrules:"Rules and privacy",
+   ittitle:"Questions on this draft",
+   itabout:"Short statements drawn from topics of the Sartori layers (power-sharing rules and policy fields) that this draft does not address, that matter for a federal Iran, and on which people disagree. An AI proposed them; a person checked each one against the draft's text and approved it. Answers are signals for the people drafting, not a decision, and they count browsers, not people.",
+   itlabel:"Proposed by AI, approved by a person",itnow:"The draft now: ",itbasis:"Basis: ",itdiscuss:"Comment",
    cmrulestext:[["Rules",["A person reads every comment before it is shown. The moderator is Maz, co-designer of Hamnevis.",
        "A comment is not shown, or is taken down later, only for one of these reasons: personal data (a phone, card or ID number, an address, an email, or anything that identifies a private person); a threat or a call to violence; hate against a group (for its ethnicity, religion, language, gender, sexual orientation or belief); harassment of a person; spam or advertising; not about this article; a duplicate. Disagreeing with a draft, with its authors or with Atlas is not a reason. You see the reason under “My comments”.",
        "Votes count browsers, not people: anyone can vote again from another browser. Totals are shown from five votes. Atlas adopts nothing: comments and votes are feedback for the people drafting, never a decision."]],
@@ -188,6 +191,9 @@ const T={
    cmvoted:"رای شما ثبت شد. شمار رای‌ها از پنج رای به بعد نشان داده می‌شود.",
    cmreason:{"personal-data":"داده‌ی شخصی",violence:"تهدید یا فراخوان به خشونت",hate:"نفرت‌پراکنی علیه یک گروه",harassment:"آزار یک شخص",spam:"هرزنامه یا تبلیغ","off-topic":"بی‌ربط به این اصل",duplicate:"تکراری"},
    cmrules:"قواعد و حریم خصوصی",
+   ittitle:"پرسش‌هایی درباره‌ی این پیش‌نویس",
+   itabout:"گزاره‌هایی کوتاه از موضوع‌هایی در لایه‌های سارتوری (قاعده‌های تقسیم قدرت و حوزه‌های سیاستی) که این پیش‌نویس به آن‌ها نپرداخته، در طراحی یک ایران فدرال مهم‌اند، و درباره‌شان اختلاف نظر هست. هوش مصنوعی آن‌ها را پیشنهاد کرده؛ یک نفر هر یک را با متن پیش‌نویس سنجیده و تایید کرده است. پاسخ‌ها نشانه‌اند برای نویسندگان پیش‌نویس، نه تصمیم؛ و مرورگرها را می‌شمارند، نه آدم‌ها را.",
+   itlabel:"پیشنهاد هوش مصنوعی، با تایید یک نفر",itnow:"پیش‌نویس اکنون: ",itbasis:"پایه: ",itdiscuss:"نظر",
    cmrulestext:[["قواعد",["هر نظر را پیش از نمایش یک نفر می‌خواند. بازبین Maz است، هم‌طراح هم‌نویس.",
        "نظری نمایش داده نمی‌شود، یا بعدن برداشته می‌شود، تنها به یکی از این دلیل‌ها: داده‌ی شخصی (شماره‌ی تلفن، کارت یا شناسایی، نشانی، ایمیل، یا هر چیزی که شخصی غیرعمومی را می‌شناساند)؛ تهدید یا فراخوان به خشونت؛ نفرت‌پراکنی علیه یک گروه (به‌خاطر قومیت، دین، زبان، جنسیت، گرایش جنسی یا باور)؛ آزار یک شخص؛ هرزنامه یا تبلیغ؛ بی‌ربط به این اصل؛ تکراری. مخالفت با یک پیش‌نویس، با نویسندگانش یا با اطلس دلیل رد نیست. دلیل را در «نظرهای من» می‌بینید.",
        "رای‌ها مرورگرها را می‌شمارند، نه آدم‌ها را: هرکس می‌تواند از مرورگری دیگر دوباره رای بدهد. شمار رای‌ها از پنج رای به بعد نشان داده می‌شود. اطلس چیزی را تصویب نمی‌کند: نظرها و رای‌ها بازخوردی است برای نویسندگان پیش‌نویس‌ها، نه تصمیم."]],
@@ -723,6 +729,7 @@ export function mount(root, opts={}){
       const d=docOf(uid),col=el("div","rd-col"),au=auditByArticle(uid),arts=docArts(uid),c=i?"var(--s2)":"var(--s1)";
       col.append(el("h3",null,`<span class="dot" style="background:${c}"></span>${esc(title(d))}`),profile(d,c));
       if(au)col.append(el("div",au.A.unreviewed?"aud-flag":"aud-meta",esc(au.A.unreviewed?t("runrev"):t("rreviewed")((au.A.review||{}).reviewer,(au.A.review||{}).date))));
+      if(API)col.append(itemsBlock(uid,d));
       if(!arts.length)col.append(el("div","empty",esc(t("rdnoarts"))));
       arts.forEach(a=>col.append(readCard(a,d,au)));
       cols.append(col);});
@@ -793,6 +800,41 @@ export function mount(root, opts={}){
       btn.disabled=false};
     return f;
   }
+  // one contribution with its votes, its replies and a reply form; an item (the question pilot) carries its label,
+  // what the draft says now, and its basis
+  function drawCm(c,depth,into,a,d,kids){
+    const item=c.kind==="item",it=el("div","cm"+(depth?" cm-reply":"")+(item?" cm-item":""));
+    it.innerHTML=(item?`<div class="cm-h"><span class="cm-lab">${esc(t("itlabel"))}</span></div>`
+        :`<div class="cm-h"><span class="cm-who" title="${esc(t("cmwho"))}">${esc(c.author.slice(0,6))}</span><span class="cm-day">${esc(dayf(c.day))}</span></div>`)+
+      `<div class="cm-b" dir="auto">${esc(c.body)}</div>${c.sha&&a.sha&&c.sha!==a.sha?`<div class="sub">${esc(t("cmchanged"))}</div>`:""}`+
+      (item&&c.context?`<div class="sub">${esc(t("itnow")+c.context)}</div>`:"")+(item&&c.basis?`<div class="sub">${esc(t("itbasis")+c.basis)}</div>`:"")+
+      `<div class="cm-a">${[["up",1],["down",-1],["unsure",0]].map(([k,v])=>`<button type="button" class="ghost" data-vote="${v}">${esc(t("cm"+k))}</button>`).join("")}
+        <span class="cm-t">${c.votes?esc(t("cmvotes")(c.votes)):""}</span>${depth<3?`<button type="button" class="ghost" data-reply>${esc(t(item?"itdiscuss":"cmreply"))}</button>`:""}</div>`;
+    it.querySelectorAll("[data-vote]").forEach(b=>b.onclick=async()=>{
+      const out=it.querySelector(".cm-t");it.querySelectorAll("[data-vote]").forEach(x=>x.disabled=true);
+      try{const r=await api("/api/vote",{id:c.id,value:+b.dataset.vote,principal:await principal(),turnstile:await challenge(it)});
+        out.textContent=r.status===200?(r.json.votes?t("cmvotes")(r.json.votes):t("cmvoted")):errText(r.json&&r.json.error);
+        if(r.status===200)it.querySelectorAll("[data-vote]").forEach(x=>x.classList.toggle("on",x===b))}
+      catch(err){out.textContent=errText(err&&err.message)}
+      it.querySelectorAll("[data-vote]").forEach(x=>x.disabled=false)});
+    const rb=it.querySelector("[data-reply]");
+    if(rb)rb.onclick=()=>{const f=it.querySelector(":scope > .cm-form");if(f){f.remove();return}it.append(composer(a,d,c.id))};
+    into.append(it);(kids[c.id]||[]).forEach(k=>drawCm(k,depth+1,it,a,d,kids));
+  }
+  // the question pilot (plan 9.10): the approved items on a document, at the top of its text, only with the API
+  function itemsBlock(uid,d){
+    const box=el("div","it-box");box.hidden=true;
+    const a={id:uid,doc:uid,sha:null};
+    api("/api/comments?target="+encodeURIComponent(uid)).then(r=>{
+      if(r.status!==200)return;
+      const all=r.json.items,items=all.filter(c=>c.kind==="item"&&!c.parent);if(!items.length)return;
+      const kids={};all.forEach(c=>{if(c.parent)(kids[c.parent]=kids[c.parent]||[]).push(c)});
+      box.append(el("h4",null,esc(t("ittitle"))),el("div","sub",esc(t("itabout"))));
+      const list=el("div","cm-list");items.forEach(c=>drawCm(c,0,list,a,d,kids));
+      box.append(list,el("div","note",esc(t("cmnote"))),rules());box.hidden=false;
+    }).catch(()=>{});
+    return box;
+  }
   async function showThread(a,d,box){
     box.innerHTML=`<div class="sub">${esc(t("cmload"))}</div>`;
     let items;
@@ -801,23 +843,7 @@ export function mount(root, opts={}){
     box.innerHTML="";
     const kids={};items.forEach(c=>(kids[c.parent||""]=kids[c.parent||""]||[]).push(c));
     const list=el("div","cm-list");
-    const draw=(c,depth,into)=>{
-      const it=el("div","cm"+(depth?" cm-reply":""));
-      it.innerHTML=`<div class="cm-h"><span class="cm-who" title="${esc(t("cmwho"))}">${esc(c.author.slice(0,6))}</span><span class="cm-day">${esc(dayf(c.day))}</span></div>
-        <div class="cm-b" dir="auto">${esc(c.body)}</div>${c.sha&&a.sha&&c.sha!==a.sha?`<div class="sub">${esc(t("cmchanged"))}</div>`:""}
-        <div class="cm-a">${[["up",1],["down",-1],["unsure",0]].map(([k,v])=>`<button type="button" class="ghost" data-vote="${v}">${esc(t("cm"+k))}</button>`).join("")}
-          <span class="cm-t">${c.votes?esc(t("cmvotes")(c.votes)):""}</span>${depth<3?`<button type="button" class="ghost" data-reply>${esc(t("cmreply"))}</button>`:""}</div>`;
-      it.querySelectorAll("[data-vote]").forEach(b=>b.onclick=async()=>{
-        const out=it.querySelector(".cm-t");it.querySelectorAll("[data-vote]").forEach(x=>x.disabled=true);
-        try{const r=await api("/api/vote",{id:c.id,value:+b.dataset.vote,principal:await principal(),turnstile:await challenge(it)});
-          out.textContent=r.status===200?(r.json.votes?t("cmvotes")(r.json.votes):t("cmvoted")):errText(r.json&&r.json.error);
-          if(r.status===200)it.querySelectorAll("[data-vote]").forEach(x=>x.classList.toggle("on",x===b))}
-        catch(err){out.textContent=errText(err&&err.message)}
-        it.querySelectorAll("[data-vote]").forEach(x=>x.disabled=false)});
-      const rb=it.querySelector("[data-reply]");
-      if(rb)rb.onclick=()=>{const f=it.querySelector(":scope > .cm-form");if(f){f.remove();return}it.append(composer(a,d,c.id))};
-      into.append(it);(kids[c.id]||[]).forEach(k=>draw(k,depth+1,it));};
-    (kids[""]||[]).forEach(c=>draw(c,0,list));
+    (kids[""]||[]).forEach(c=>drawCm(c,0,list,a,d,kids));
     if(!items.length)list.append(el("div","sub",esc(t("cmnone"))));
     const link=location.href.split("#")[0]+"#read="+a.id, txt=title(docOf(a.doc))+" · "+artn(a);
     const share=el("div","cm-share",`${esc(t("cmshare"))}: `+[["X","https://x.com/intent/post?text="+encodeURIComponent(txt)+"&url="+encodeURIComponent(link)],
